@@ -696,7 +696,7 @@ table.data tr.good td { background: rgba(110, 224, 159, 0.07); }
 .sb-b-ico { display: flex; align-items: center; justify-content: center; color: var(--pink); }
 .sb-b-ico svg { width: 17px; height: 17px; display: block; }
 .sb-b-label { font-size: 12px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; }
-.sb-b-sub { font-size: 9.5px; color: var(--muted-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.sb-b-sub { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .sb-foot {
   display: flex; align-items: center; justify-content: center; gap: 12px;
   margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--border);
