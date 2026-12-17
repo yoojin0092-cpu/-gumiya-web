@@ -1958,6 +1958,12 @@ body.pay-open { overflow: hidden; }
 }
 .header-sound:hover { border-color: var(--gold); color: #fff; }
 .header-sound.off { color: var(--muted-2); border-color: rgba(255, 255, 255, .12); }
+@media (max-width: 430px) {
+  /* 좀은 화면에서도 헤더 한 줄이 넘치지 않게 */
+  .logo .logo-sub { display: none; }
+  .header-nav { gap: 8px; }
+  .header-sound { padding: 4px 8px; font-size: 10.5px; }
+}
 
 /* 인서트 → 만세력 입력 폼 부드러운 등장 */
 #saju.calc-in { animation: calcReveal .62s cubic-bezier(.22, .8, .2, 1) both; }
