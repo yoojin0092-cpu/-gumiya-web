@@ -1928,6 +1928,7 @@ body.pay-open { overflow: hidden; }
 #sec-origin, #sec-cross, #sec-allin, #sec-year, #sec-month, #sec-fit, #sec-compat {
   scroll-margin-top: 108px;
 }
+#saju { scroll-margin-top: 74px; } /* 인서트에서 '내 사주 보기'로 들어올 때 제목이 sticky 헤더에 가리지 않게 */
 #sigCard { scroll-margin-top: 108px; }
 
 /* ---------- 375px 모바일 가로 넘침 방지 (감사 보강) ---------- */
