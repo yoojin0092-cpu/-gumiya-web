@@ -355,10 +355,24 @@ window.GUMIYA_ANALYTICS_CONFIG = window.GUMIYA_ANALYTICS_CONFIG || {
 | `paywall_view` | 잠금 페이월(결제 안내) 노출 | `theme_id`, `price` |
 | `pay_click` | 결제·체험 버튼 클릭 | `product_id`, `theme_id`, `price`, `plan` |
 | `purchase_complete` | 결제 완료 | `product_id`, `theme_id`, `value`, `currency: 'KRW'`, `plan` |
-| `share_action` | 결과 카드 이미지 저장 / 링크 복사 | `method: 'image' \| 'copy'`, `theme_id` |
+| `share_action` | 결과 카드 이미지 저장 / 링크 복사 / 결과 하단 4종 공유 박스 | `method: 'image' \| 'copy' \| 'result' \| 'site'`, `theme_id` |
 | `restore_action` | 구매 복원 시도·성공 | `method: 'code' \| 'lookup'`, `ok` |
 
 방문 페이지 수는 GA4가 자동으로 보내는 `page_view` 로 집계됩니다.
+
+**3-1) 결과 하단 4종 공유 박스 (바이럴)**
+
+결과 화면 맨 아래(`#resultRoot` 하단, 보관·링크 버튼 바로 위)에 `친구에게도 구미야 사주 알려주기!` 공유 박스(`#shareBox`)가 있습니다.
+
+| 버튼 | 동작 | `share_action.method` |
+| --- | --- | --- |
+| 복사 (`#sbCopyBtn`) | 일간·오행·올해 운 한 줄 요약 + `https://gumiya-web.pages.dev` 를 클립보드로 (`navigator.clipboard` → `execCommand` 폴백 → 토스트) | `copy` |
+| 저장 (`#sbSaveBtn`) | 기존 1080×1350 결과 카드 PNG 저장(`saveResultImage`) | `image` |
+| 결과 공유 (`#sbResultBtn`) | `navigator.share` 로 내 사주 요약 + 주소 공유, 미지원·실패 시 복사 + 안내 토스트 | `result` |
+| 사이트 공유 (`#sbSiteBtn`) | 구미야 소개 문구 + 주소 공유(같은 폴백) | `site` |
+
+- 공유·복사 문구에는 **이름·생년월일·태어난 시각·출생지·성별을 넣지 않습니다**(`shareSummaryText()`). 사주 명식의 키워드(일주·일간·오행·용신·올해 운)와 `https://gumiya-web.pages.dev` 만 쓰고, 딥링크 `?d=` 파라미터도 붙이지 않습니다. `tools/test-security.js`·`tools/test-site.js` 가 이 규칙을 검사합니다.
+- 375px 폭에서는 2×2, 430px 이상에서는 4열 그리드입니다. 보조 버튼 `다른 사주 보기`(입력 폼으로 이동) · `처음으로`(신당 인서트)는 기존 플로우를 그대로 씁니다.
 
 **4) 개인정보**
 

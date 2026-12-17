@@ -156,6 +156,20 @@ ok('analytics.js 가 본문 마지막(</body> 직전)에 로드', allPages.every
   return i > 0 && i < s.lastIndexOf('</body>') && i > s.length - 1200;
 }));
 ok('app.js 퍼널 이벤트 4종 연결', ['saju_calculate', 'theme_open', 'paywall_view', 'share_action'].every((n) => app.indexOf("'" + n + "'") >= 0));
+
+// 결과 하단 4종 공유 박스 — 복사·저장·결과 공유·사이트 공유 / 공유 문구에 개인정보 금지
+const shareFnSrc = (app.match(/function shareSummaryText[\s\S]*?function shareText/) || [''])[0];
+ok('app.js 공유 문구가 생년월일·시각·성별을 읽지 않음', shareFnSrc.length > 300 && !/s\.input/.test(shareFnSrc),
+  shareFnSrc.replace(/\s+/g, ' ').slice(0, 120));
+ok('app.js 공유 주소 고정(gumiya-web.pages.dev·쿼리 없음)',
+  /var SHARE_URL = 'https:\/\/gumiya-web\.pages\.dev';/.test(app) && !/SHARE_URL\s*\+/.test(app));
+ok('app.js 공유 박스 버튼 4종 연결', ['sbCopyBtn', 'sbSaveBtn', 'sbResultBtn', 'sbSiteBtn'].every((id) => app.indexOf("'" + id + "'") >= 0));
+ok('app.js 공유는 navigator.share → 클립보드 폴백', /navigator\.share/.test(app) && /function shareSheetOrCopy/.test(app) &&
+  /function legacyCopy/.test(app) && /execCommand\('copy'\)/.test(app));
+const sbGridCss = (css.match(/\.sb-grid\s*\{[^}]*\}/) || [''])[0];
+ok('style.css 공유 박스 375px 2×2 그리드', /grid-template-columns:\s*repeat\(2,/.test(sbGridCss), sbGridCss);
+ok('style.css 공유 박스 넓은 화면 4열', /@media \(min-width: 430px\) \{[\s\S]{0,240}repeat\(4,/.test(css));
+ok('style.css 공유 박스 다크·핑크 무드', /\.share-box\s*\{/.test(css) && /\.sb-fox\s*\{/.test(css) && /\.sb-btn\s*\{/.test(css));
 ok('payment.js 퍼널 이벤트 3종 연결', ['pay_click', 'purchase_complete', 'restore_action'].every((n) => read('js/payment.js').indexOf("'" + n + "'") >= 0));
 ok('결제 완료 이벤트에 KRW·금액 포함', /purchase_complete[\s\S]{0,300}currency:\s*'KRW'/.test(read('js/payment.js')) && /purchase_complete[\s\S]{0,300}value:/.test(read('js/payment.js')));
 

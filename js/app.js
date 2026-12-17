@@ -12,6 +12,9 @@
   var M = window.Manseryeok;
   var C = window.GumiyaContent;
   var SITE = 'https://gumiya.kr';
+  /** 공유·복사에 쓰는 대표 주소 — 배포 도메인 고정. 생년월일 딥링크(?d=) 파라미터는 절대 붙이지 않는다. */
+  var SHARE_URL = 'https://gumiya-web.pages.dev';
+  var SHARE_SITE_LINE = '구미호가 읽어주는 사주, 구미야 — 생년월일만 넣으면 여덟 글자와 오늘의 기운까지 무료로 봐 줍니다.';
 
   var CTX_KEY = 'gumiya_context_v1';
   var CONTEXT_VERSION = 1;
@@ -1551,20 +1554,164 @@
     ];
   }
 
-  function shareText(s, f) {
-    var lines = [];
-    lines.push('[구미야 사주 요약]');
-    lines.push(s.input.year + '.' + pad2(s.input.month) + '.' + pad2(s.input.day) + ' ' +
-      (s.input.timeUnknown ? '시간 모름' : pad2(s.input.hour) + ':' + pad2(s.input.minute)) + ' · ' + s.input.gender);
-    lines.push([s.ganzhi.year, s.ganzhi.month, s.ganzhi.day, s.ganzhi.hour || '?'].join(' · '));
-    shareFacts(s, f).forEach(function (row) { lines.push(row[0] + ' ' + row[1]); });
-    lines.push('오행 ' + s.elements.byElem.map(function (e) { return e.ko + e.count; }).join(' '));
-    if (f && f.score != null) {
-      lines.push('오늘 ' + f.ganZhi + '일 · 나와의 궁합 ' + f.score + '점(' + f.grade + ') · 행운 ' + f.color + ' · ' + f.number + ' · ' + f.dir);
+  /* ---------------- 공유 문구 (개인정보 미포함) ---------------- */
+  /** 공유·복사 문구에는 이름·생년월일·태어난 시각·출생지·성별을 절대 담지 않는다.
+      명식의 키워드(일주·일간·오행·올해 운)와 사이트 주소만 쓴다. (개인정보보호법 대응) */
+  function shareSummaryText(s, withUrl) {
+    s = s || state.saju;
+    var lines = ['[구미야 사주]'];
+    if (!s) {
+      lines.push(SHARE_SITE_LINE);
+      if (withUrl !== false) lines.push(SHARE_URL);
+      return lines.join('\n');
     }
-    lines.push('"' + state.reading.summary.oneLine + '"');
-    lines.push('gumiya.kr');
+    var head = [];
+    var ilju = null;
+    try { ilju = (C.ilju && s.ganzhi) ? C.ilju[s.ganzhi.day] : null; } catch (e) { ilju = null; }
+    if (ilju && ilju.k && s.ganzhi.day) head.push("'" + ilju.k + "' " + s.ganzhi.day + ' 일주');
+    if (s.dayMaster && s.dayMaster.read) head.push(s.dayMaster.read + ' 일간');
+    if (head.length) lines.push(head.join(' · '));
+    var chart = [];
+    if (s.elements && s.elements.dominant) chart.push('가장 강한 기운 ' + s.elements.dominant);
+    if (s.yongsin && s.yongsin.yongsin) chart.push('용신 ' + s.yongsin.yongsin);
+    if (s.strength && s.strength.label) chart.push(s.strength.label + ' ' + s.strength.percent + '%');
+    if (chart.length) lines.push(chart.join(' · '));
+    var yearLine = annualShareLine(s);
+    if (yearLine) lines.push(yearLine);
+    if (withUrl !== false) lines.push('👉 내 사주도 무료로 보기 ' + SHARE_URL);
     return lines.join('\n');
+  }
+
+  /** 화면에 나온 연도 운세 한 줄 — 계산 결과의 글자만 쓰고 생년월일은 읽지 않는다 */
+  function annualShareLine(s) {
+    var a = state.annual;
+    if (a && a.year && a.half) {
+      return a.year + ' ' + a.ganZhi + '년 · 상반기 ' + a.half.first.god + ' / 하반기 ' + a.half.second.god + ' 기운';
+    }
+    try {
+      var y = new Date().getFullYear();
+      var seun = M.seunOf(y, s.dayMaster.stemIdx);
+      if (seun && seun.ganZhi) return y + ' ' + seun.ganZhi + '년 · ' + (godNameOf(seun.stemTenGod) || '새 기운');
+    } catch (e) {}
+    return '';
+  }
+
+  function shareText(s) {
+    return shareSummaryText(s, true);
+  }
+
+  /** 구형 브라우저용 복사 폴백 — 화면 밖 textarea 를 골라 execCommand('copy') */
+  function legacyCopy(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = String(text);
+      ta.setAttribute('readonly', 'readonly');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      ta.style.left = '-1000px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { ta.setSelectionRange(0, ta.value.length); } catch (e) {}
+      var ok = false;
+      try { ok = !!(document.execCommand && document.execCommand('copy')); } catch (e2) { ok = false; }
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  function trackShare(method) {
+    return trackEvent('share_action', { method: method, theme_id: (state.theme || {}).id || '' });
+  }
+
+  /** 클립보드 복사 + 토스트 안내 (실패하면 폴백 복사 → 그래도 안 되면 안내) */
+  function copyToClipboard(text, okMsg, failMsg, method) {
+    var done = function () { toast(okMsg); if (method) trackShare(method); };
+    var fail = function () { if (legacyCopy(text)) { done(); return; } toast(failMsg); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try { navigator.clipboard.writeText(text).then(done, fail); return; } catch (e) {}
+    }
+    fail();
+  }
+
+  /** navigator.share 우선, 없거나 실패하면 클립보드 복사 + 안내 토스트 */
+  function shareSheetOrCopy(payload, method, fallbackText) {
+    var useCopy = function (msg) {
+      copyToClipboard(fallbackText, msg || '공유 시트가 없는 환경이라 문장을 복사했어요. 원하는 곳에 붙여넣어 주세요.',
+        '복사하지 못했어요. 화면의 문장을 길게 눌러 복사해 주세요.', method);
+    };
+    if (navigator.share && typeof navigator.share === 'function') {
+      try {
+        return Promise.resolve(navigator.share({ title: payload.title, text: payload.text, url: payload.url }))
+          .then(function () {
+            toast(payload.doneMsg || '공유 창을 열었어요.');
+            trackShare(method);
+            return true;
+          }, function (err) {
+            if (err && err.name === 'AbortError') return false; // 사용자가 공유를 취소함
+            useCopy('공유 창을 열지 못해 요약 문장을 복사했어요.');
+            return false;
+          });
+      } catch (e) { /* 지원하지 않는 브라우저 — 아래 복사로 */ }
+    }
+    useCopy();
+    return Promise.resolve(false);
+  }
+
+  function copyShareSummary() {
+    if (!state.saju) return;
+    copyToClipboard(shareSummaryText(state.saju, true),
+      '사주 요약을 복사했어요. 붙여넣기만 하면 돼요.',
+      '복사하지 못했어요. 화면의 문장을 길게 눌러 복사해 주세요.', 'copy');
+  }
+
+  function shareMyResult() {
+    if (!state.saju) return;
+    var text = shareSummaryText(state.saju, false);
+    shareSheetOrCopy({ title: '구미야 사주 요약', text: text, url: SHARE_URL, doneMsg: '공유 창을 열었어요.' },
+      'result', text + '\n' + SHARE_URL);
+  }
+
+  function shareSite() {
+    shareSheetOrCopy({ title: '구미야 · 구미호 사주 만세력', text: SHARE_SITE_LINE, url: SHARE_URL, doneMsg: '공유 창을 열었어요.' },
+      'site', SHARE_SITE_LINE + '\n' + SHARE_URL);
+  }
+
+  /* ---------------- 결과 하단 4종 공유 박스 ---------------- */
+  function shareBoxBtn(id, ico, label, sub) {
+    return '<button type="button" class="sb-btn" id="' + id + '">' +
+      '<span class="sb-b-ico" aria-hidden="true">' + ico + '</span>' +
+      '<span class="sb-b-label">' + esc(label) + '</span>' +
+      '<span class="sb-b-sub">' + esc(sub) + '</span></button>';
+  }
+
+  function shareBoxHtml() {
+    var I = {
+      copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.4"/><path d="M5.6 15V6.6A2.6 2.6 0 0 1 8.2 4H15"/></svg>',
+      save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10"/><path d="M8 10.6 12 14.6l4-4"/><path d="M5 18.5h14"/></svg>',
+      result: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="17.4" cy="6.2" r="2.5"/><circle cx="6.6" cy="12" r="2.5"/><circle cx="17.4" cy="17.8" r="2.5"/><path d="M8.9 10.8 15.1 7.4"/><path d="M8.9 13.2 15.1 16.6"/></svg>',
+      site: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 13.4a4 4 0 0 0 5.7 0l2.3-2.3a4 4 0 1 0-5.7-5.7l-1.3 1.3"/><path d="M13.4 10.6a4 4 0 0 0-5.7 0l-2.3 2.3a4 4 0 1 0 5.7 5.7l1.3-1.3"/></svg>',
+      again: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5.5v5h-5"/><path d="M18.4 10.5a7 7 0 1 0 .3 5"/></svg>',
+      home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 11.2 12 4.5l7.5 6.7"/><path d="M6.5 10v9.5h11V10"/></svg>'
+    };
+    return '<section class="share-box" id="shareBox" aria-labelledby="sbTitle">' +
+      '<div class="sb-head">' +
+      '<span class="sb-fox" aria-hidden="true">🦊</span>' +
+      '<div class="sb-head-txt">' +
+      '<h2 class="sb-title" id="sbTitle">친구에게도 구미야 사주 알려주기!</h2>' +
+      '<p class="sb-sub">복사·저장·공유로 내 사주를 보여 주세요. 생년월일 같은 개인정보는 담기지 않습니다.</p>' +
+      '</div></div>' +
+      '<div class="sb-grid">' +
+      shareBoxBtn('sbCopyBtn', I.copy, '복사', '요약 문장') +
+      shareBoxBtn('sbSaveBtn', I.save, '저장', '결과 카드 PNG') +
+      shareBoxBtn('sbResultBtn', I.result, '결과 공유', '내 사주 요약') +
+      shareBoxBtn('sbSiteBtn', I.site, '사이트 공유', '구미야 소개') +
+      '</div>' +
+      '<div class="sb-foot">' +
+      '<button type="button" class="sb-link" id="sbAgainBtn"><span class="sb-l-ico" aria-hidden="true">' + I.again + '</span>다른 사주 보기</button>' +
+      '<span class="sb-sep" aria-hidden="true"></span>' +
+      '<button type="button" class="sb-link" id="sbHomeBtn"><span class="sb-l-ico" aria-hidden="true">' + I.home + '</span>처음으로</button>' +
+      '</div></section>';
   }
 
   function shareCard(s, f) {
@@ -2291,6 +2438,8 @@
 
       faqBlock(t) +
 
+      shareBoxHtml() +
+
       '<div class="panel" style="margin-top:8px;">' +
       '<p style="font-size:12px;color:var(--muted);line-height:1.7;margin:0 0 12px;">' +
       '이 풀이는 만세력 계산 결과를 바탕으로 한 참고용 해석입니다. 의학·법률·투자 판단을 대신하지 않습니다.</p>' +
@@ -2310,6 +2459,18 @@
     if (cb) cb.addEventListener('click', copyCard);
     var sib = $('saveImageBtn');
     if (sib) sib.addEventListener('click', saveResultImage);
+    var sbc = $('sbCopyBtn');
+    if (sbc) sbc.addEventListener('click', copyShareSummary);
+    var sbs = $('sbSaveBtn');
+    if (sbs) sbs.addEventListener('click', function () { saveResultImage(); });
+    var sbr = $('sbResultBtn');
+    if (sbr) sbr.addEventListener('click', shareMyResult);
+    var sbsite = $('sbSiteBtn');
+    if (sbsite) sbsite.addEventListener('click', shareSite);
+    var sbag = $('sbAgainBtn');
+    if (sbag) sbag.addEventListener('click', function () { showView('home'); revealCalc(true); });
+    var sbhm = $('sbHomeBtn');
+    if (sbhm) sbhm.addEventListener('click', openShrine);
     var ebb = $('editBirthBtn');
     if (ebb) ebb.addEventListener('click', editBirthInfo);
     var crb = $('copyRestoreBtn');
@@ -2337,13 +2498,8 @@
 
   function copyCard() {
     if (!state.saju || !state.reading) return;
-    var text = shareText(state.saju, C.todayFortune(state.saju));
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { toast('요약 문장을 복사했어요.'); },
-        function () { toast('복사하지 못했어요. 카드 문장을 길게 눌러 복사해 주세요.'); });
-    } else {
-      toast('카드 문장을 길게 눌러 복사해 주세요.');
-    }
+    copyToClipboard(shareText(state.saju), '요약 문장을 복사했어요.',
+      '복사하지 못했어요. 카드 문장을 길게 눌러 복사해 주세요.', 'copy');
   }
 
   /* ---------------- 보관함 ---------------- */
@@ -3227,7 +3383,7 @@
       openShrine();
     }
     // 계산기 정상 동작 확인용 지표 (개발자 도구)
-    window.__yw = { state: state, version: '1.4.0', contextKey: CTX_KEY, openStory: openStory, openThemePreview: openThemePreview, applyStoryFocus: applyStoryFocus, chapterTeaserText: chapterTeaserText, clipTeaser: clipTeaser, birthInfo: birthInfo, resultCardData: resultCardData, drawResultCard: drawResultCard, saveResultImage: saveResultImage };
+    window.__yw = { state: state, version: '1.5.0', contextKey: CTX_KEY, openStory: openStory, openThemePreview: openThemePreview, applyStoryFocus: applyStoryFocus, chapterTeaserText: chapterTeaserText, clipTeaser: clipTeaser, birthInfo: birthInfo, resultCardData: resultCardData, drawResultCard: drawResultCard, saveResultImage: saveResultImage, shareSummaryText: shareSummaryText, shareUrl: SHARE_URL };
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

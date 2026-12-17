@@ -154,6 +154,32 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
   ok('요약 카드에 용신·구미야', d.getElementById('shareCard').textContent.indexOf('용신') >= 0 && d.getElementById('shareCard').textContent.indexOf('구미야') >= 0);
   ok('요약 복사 버튼', !!d.getElementById('copyCardBtn'));
 
+  /* 결과 하단 4종 공유 박스 — 복사·저장·결과 공유·사이트 공유 */
+  const sbBox = d.getElementById('shareBox');
+  ok('결과 하단 공유 박스', !!sbBox);
+  ok('공유 박스 제목', !!sbBox && sbBox.textContent.indexOf('친구에게도 구미야 사주 알려주기') >= 0,
+    sbBox && sbBox.textContent.slice(0, 30));
+  ok('공유 박스 4종 버튼', ['sbCopyBtn', 'sbSaveBtn', 'sbResultBtn', 'sbSiteBtn'].every((id) => !!d.getElementById(id)),
+    ['sbCopyBtn', 'sbSaveBtn', 'sbResultBtn', 'sbSiteBtn'].filter((id) => !d.getElementById(id)).join(','));
+  ok('공유 박스 보조 버튼(다른 사주 보기·처음으로)', (function () {
+    const a = d.getElementById('sbAgainBtn'), h = d.getElementById('sbHomeBtn');
+    return !!a && !!h && a.textContent.indexOf('다른 사주 보기') >= 0 && h.textContent.indexOf('처음으로') >= 0;
+  })());
+  ok('공유 박스는 결과 하단(보관·링크 버튼 앞)', (function () {
+    const save = d.getElementById('saveBtn');
+    if (!sbBox || !save) return false;
+    return !!(sbBox.compareDocumentPosition(save) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+  })());
+  ok('공유 문구에 개인정보 없음(일간·오행·연도만)', (function () {
+    const t = window.__yw.shareSummaryText(window.__yw.state.saju, true);
+    return t.indexOf('https://gumiya-web.pages.dev') >= 0 && !/[?&]d=/.test(t) &&
+      !/1993|10\.\s?22|08:00|시간 모름|생년월일|출생지|태어난/.test(t);
+  })(), window.__yw.shareSummaryText(window.__yw.state.saju, true));
+  ok('공유 문구에 표시용 생년월일·성별 없음', (function () {
+    const t = window.__yw.shareSummaryText(window.__yw.state.saju, false);
+    return t.indexOf('1993') < 0 && !/·\s*(여|남)(\s|$)/.test(t);
+  })(), window.__yw.shareSummaryText(window.__yw.state.saju, false));
+
   /* 근거 태그 */
   const basis = d.querySelectorAll('#resultRoot .basis-chip');
   ok('근거 태그 3개 이상', basis.length >= 3, String(basis.length));
@@ -1370,6 +1396,95 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     domTerms.window.close();
     ok('GA4 관련 콘솔·리소스 오류 0', errors.filter((x) => /analytics|googletagmanager|google-analytics/i.test(x)).length === 0,
       errors.filter((x) => /analytics|googletagmanager|google-analytics/i.test(x)).slice(0, 2).join(' | '));
+  }
+
+  /* ---------- 14-b. 결과 하단 4종 공유 박스 — 복사·저장·결과 공유·사이트 공유 ---------- */
+  {
+    const domShare = loadPage('index.html', '?d=1993-10-22&t=08:00&g=%EC%97%AC&id=yeomra', { gumiya_shrine_v1: '1' });
+    await wait(900);
+    const ws = domShare.window, ds = ws.document;
+    const click = (id) => ds.getElementById(id).dispatchEvent(new ws.MouseEvent('click', { bubbles: true }));
+    const toastText = () => ds.getElementById('toast').textContent;
+
+    ok('공유 박스: 딥링크 결과에도 표시', !!ds.getElementById('shareBox'));
+    ok('공유 박스: 기존 보관·링크 버튼 유지', !!ds.getElementById('saveBtn') && !!ds.getElementById('shareBtn'));
+
+    const text = ws.__yw.shareSummaryText(ws.__yw.state.saju, true);
+    ok('공유 문구: 사이트 주소 = gumiya-web.pages.dev', text.indexOf('https://gumiya-web.pages.dev') >= 0, text);
+    ok('공유 문구: 딥링크(?d=) 파라미터 없음', !/[?&]d=/.test(text), text);
+    ok('공유 문구: 일간·오행·올해 키워드 포함', /일간/.test(text) && /기운/.test(text) && /\d{4}\s?\S*년/.test(text), text);
+    ok('공유 문구: 생년월일·시각·출생지·성별 미포함',
+      !/1993|10\.\s?22|08:00|시간 모름|생년월일|출생지|태어난/.test(text), text);
+
+    // (1) 복사
+    let copied = '';
+    Object.defineProperty(ws.navigator, 'clipboard', {
+      value: { writeText: (t) => { copied = String(t); return Promise.resolve(); } }, configurable: true
+    });
+    click('sbCopyBtn');
+    await wait(80);
+    ok('복사 버튼: 클립보드에 사주 요약', copied.indexOf('[구미야 사주]') === 0 && copied.indexOf('https://gumiya-web.pages.dev') >= 0,
+      copied.slice(0, 60));
+    ok('복사 버튼: 개인정보 미포함', !/1993|08:00|생년월일|출생지/.test(copied), copied.slice(0, 80));
+    ok('복사 버튼: 토스트 안내', toastText().indexOf('복사') >= 0 && ds.getElementById('toast').classList.contains('show'), toastText());
+
+    // (2) 저장 — 기존 1080×1350 결과 카드 PNG
+    const fakeCtx = {
+      measureText: (t) => ({ width: String(t).length * 20 }),
+      createLinearGradient: () => ({ addColorStop: () => {} }),
+      createRadialGradient: () => ({ addColorStop: () => {} }),
+      fillRect: () => {}, strokeRect: () => {}, clearRect: () => {},
+      save: () => {}, restore: () => {},
+      beginPath: () => {}, arc: () => {}, clip: () => {}, stroke: () => {}, fill: () => {}, drawImage: () => {}, fillText: () => {}
+    };
+    ws.HTMLCanvasElement.prototype.getContext = function () { return fakeCtx; };
+    ws.HTMLCanvasElement.prototype.toBlob = function (cb) { cb(null); };
+    ws.HTMLCanvasElement.prototype.toDataURL = function () { return 'data:image/png;base64,AAAA'; };
+    ws.HTMLAnchorElement.prototype.click = function () {};
+    click('sbSaveBtn');
+    await wait(150);
+    ok('저장 버튼: 결과 카드 이미지 저장', toastText().indexOf('이미지로 저장') >= 0, toastText());
+
+    // (3) 결과 공유 — navigator.share 지원 시 공유 시트
+    let shared = null;
+    Object.defineProperty(ws.navigator, 'share', { value: (p) => { shared = p; return Promise.resolve(); }, configurable: true });
+    click('sbResultBtn');
+    await wait(100);
+    ok('결과 공유: navigator.share 호출·주소', !!shared && shared.url === 'https://gumiya-web.pages.dev', shared && shared.url);
+    ok('결과 공유: 제목·문구', !!shared && shared.title.indexOf('구미야') >= 0 && shared.text.indexOf('일간') >= 0,
+      shared && String(shared.text).slice(0, 50));
+    ok('결과 공유: 개인정보·딥링크 미포함', !!shared &&
+      !/1993|08:00|생년월일|출생지|[?&]d=/.test(String(shared.text) + ' ' + shared.url), shared && String(shared.text).slice(0, 60));
+
+    // (4) 사이트 공유 — 소개 문구 + 주소
+    shared = null;
+    click('sbSiteBtn');
+    await wait(100);
+    ok('사이트 공유: 소개 문구 + 주소', !!shared && /구미야/.test(shared.text) && shared.url === 'https://gumiya-web.pages.dev',
+      shared && (shared.text || '').slice(0, 50));
+
+    // (5) 공유 시트 미지원 → 클립보드 복사 + 안내
+    copied = '';
+    Object.defineProperty(ws.navigator, 'share', { value: undefined, configurable: true });
+    click('sbResultBtn');
+    await wait(100);
+    ok('결과 공유(미지원): 클립보드 복사 + 토스트', copied.indexOf('https://gumiya-web.pages.dev') >= 0 && toastText().indexOf('복사') >= 0,
+      copied.slice(0, 60) + ' / ' + toastText());
+
+    // (6) 보조 버튼 — 다른 사주 보기 / 처음으로 (기존 인서트 플로우 그대로)
+    click('sbAgainBtn');
+    await wait(100);
+    ok('다른 사주 보기: 입력 폼으로 이동', ds.getElementById('view-home').classList.contains('active') &&
+      ds.getElementById('saju').hidden === false);
+    click('sbHomeBtn');
+    await wait(80);
+    ok('처음으로: 신당 인서트 다시 표시', ds.getElementById('shrineIntro').hidden === false);
+    ok('신당 인서트 문구 유지', ds.getElementById('shrineEnter').textContent.indexOf('내 사주 보기') >= 0);
+    ds.getElementById('shrineEnter').dispatchEvent(new ws.MouseEvent('click', { bubbles: true }));
+    await wait(120);
+    ok('인서트 → 내 사주 보기 → 폼 노출 유지', ds.getElementById('shrineIntro').hidden === true &&
+      ds.getElementById('saju').hidden === false && ws.__bgmPlayed === true);
+    domShare.window.close();
   }
 
   /* ---------- 15. 사업자등록 전 무료 공개 모드 (preLaunchFreeMode) ---------- */
