@@ -832,10 +832,17 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     ok('#saju 진입엔 인서트 없이 입력 폼', sdom4.window.document.getElementById('shrineIntro').hidden &&
       sdom4.window.document.getElementById('saju').hidden === false);
 
+    // 추적 파라미터만 붙은 주소는 딥링크가 아니므로 인서트가 그대로 뜬다
+    const sdom5 = loadPage('index.html', '?utm_source=newsletter');
+    await wait(200);
+    ok('utm 파라미터만 붙은 주소엔 인서트 표시', sdom5.window.document.getElementById('shrineIntro').hidden === false &&
+      sdom5.window.document.getElementById('saju').hidden === true);
+
     sdom.window.close();
     sdom2.window.close();
     sdom3.window.close();
     sdom4.window.close();
+    sdom5.window.close();
   }
 
   /* ---------- 8-b. 2026-12 보강: 입력 확인 배지 · 결제 모달 안내 · 복원 코드 ---------- */

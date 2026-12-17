@@ -1401,9 +1401,13 @@
     return sec;
   }
 
-  /** 딥링크·결과 화면·지정 화면(#saju 등)으로 바로 들어온 경우에는 인서트를 띄우지 않는다. */
+  /** 딥링크(?d=·?id=)·결과 화면·지정 화면(#saju 등)으로 바로 들어온 경우에는 인서트를 띄우지 않는다.
+      utm_* 같은 추적 파라미터만 붙은 주소는 딥링크가 아니므로 인서트를 그대로 띄운다. */
   function skipShrineInsert() {
-    if (location.search) return true;
+    try {
+      var q = new URLSearchParams(location.search);
+      if (q.get('d') || q.get('id') || q.get('restore')) return true;
+    } catch (e) {}
     var h = (location.hash || '').replace('#', '');
     if (h && h !== 'home') return true;
     if (state.reading) return true;
