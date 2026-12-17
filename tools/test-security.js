@@ -1,0 +1,199 @@
+/**
+ * 정적 보안 감사 테스트 (의존성 없음)
+ *  - _headers 보안 헤더(CSP·XFO·nosniff·Referrer-Policy·HSTS·Permissions-Policy)
+ *  - 클라이언트에 API 시크릿/키 노출 없음
+ *  - 개인정보처리방침에 실제 localStorage 키 전부 기재
+ *  - 폼·결제 고지 링크, 공개 unlock 헬퍼 제거
+ * 실행: node tools/test-security.js
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const ROOT = path.join(__dirname, '..');
+function read(rel) { return fs.readFileSync(path.join(ROOT, rel), 'utf8'); }
+let pass = 0, fail = 0; const fails = [];
+function ok(name, cond, detail) { if (cond) pass++; else { fail++; fails.push(name + (detail ? ' — ' + detail : '')); } }
+
+const headers = read('_headers');
+['Content-Security-Policy:', 'X-Frame-Options:', 'X-Content-Type-Options: nosniff',
+  'Referrer-Policy: no-referrer', 'Strict-Transport-Security:', 'Permissions-Policy:',
+  "default-src 'self'", "object-src 'none'", "frame-ancestors 'none'"].forEach((h) => {
+  ok('_headers 에 ' + h, headers.indexOf(h) >= 0);
+});
+ok('CSP script-src 에 unsafe-inline 없음', !/script-src[^;\n]*'unsafe-inline'/.test(headers));
+ok('CSP 에서 외부 임의 스크립트 차단', /script-src[^;\n]*'self'/.test(headers) && !/script-src[^;\n]*(?:\s|\^)\*(?:\s|;)/.test(headers));
+ok('_headers API 경로 no-store', /\/api\/\*\s*\n\s*Cache-Control: no-store/.test(headers));
+
+const clientFiles = ['index.html', 'js/app.js', 'js/payment.js'].concat(fs.readdirSync(path.join(ROOT, 'js')).filter((f) => /\.js$/.test(f)).map((f) => 'js/' + f));
+const clientText = Array.from(new Set(clientFiles)).map((f) => read(f)).join('\n');
+ok('클라이언트에 GEMINI_API_KEY/PORTONE_API_SECRET 문자열 없음', !/AIza[0-9A-Za-z_-]{20,}|GEMINI_API_KEY\s*=|PORTONE_API_SECRET\s*=/.test(clientText));
+ok('payment.js 에 공개 unlock/forgot API 없음', !/api\.(unlock|forgot)\s*=/.test(read('js/payment.js')));
+ok('payment.js 가 window 설정에서 시크릿 필드 무시', !/SECRET/.test(read('js/payment.js').split('var UNLOCK_KEY')[0].replace(/API 시크릿[^\n]*/g, '')));
+ok('AI 요청 no-referrer·credentials omit', /referrerPolicy:\s*'no-referrer'/.test(read('js/app.js')) && /credentials:\s*'omit'/.test(read('js/app.js')));
+ok('결제 검증 요청 no-referrer·credentials omit', /referrerPolicy:\s*'no-referrer'/.test(read('js/payment.js')) && /credentials:\s*'omit'/.test(read('js/payment.js')));
+
+const privacy = read('privacy.html');
+['gumiya_context_v1', 'gumiya_saved', 'gumiya_unlocks_v1', 'gumiya_purchases_v1', 'gumiya_sound_v1', 'gumiya_shrine_v1', 'gumiya_analytics_id'].forEach((k) => {
+  ok('privacy.html 에 저장소 키 ' + k, privacy.indexOf(k) >= 0);
+});
+['이름(닉네임)', '출생지', '나이', '별자리', '혈액형', '타로', '마스킹', '/api/verify-payment', '/api/restore-purchase', '구매 복원 코드', 'GUMIYA_KV', 'SHA-256', 'no-referrer'].forEach((t) => {
+  ok('privacy.html 에 AI·결제 고지: ' + t, privacy.indexOf(t) >= 0);
+});
+
+const index = read('index.html');
+ok('입력 폼에 개인정보처리방침 링크', index.indexOf('consentNotice') >= 0 && index.indexOf('privacy.html') >= 0);
+ok('입력 폼에 이용약관 링크', index.indexOf('terms.html') >= 0 && /동의|확인/.test(index.slice(index.indexOf('id="consentNotice"'), index.indexOf('id="consentNotice"') + 500)));
+ok('모든 HTML 페이지 Referrer-Policy meta', ['index.html', 'privacy.html', 'terms.html', 'columns.html', '404.html'].every((f) => read(f).indexOf('name="referrer" content="no-referrer"') >= 0));
+
+// 인라인 실행 스크립트 0 (CSP script-src 'self' 와 일치)
+function walk(dir, out) {
+  fs.readdirSync(dir, { withFileTypes: true }).forEach((e) => {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) walk(p, out); else if (/\.html$/.test(e.name)) out.push(p);
+  });
+  return out;
+}
+const htmls = walk(ROOT, []);
+const crypto = require('crypto');
+let inlineScripts = 0, unhashed = [];
+htmls.forEach((f) => {
+  let s = fs.readFileSync(f, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+  const re = /<script([^>]*)>([\s\S]*?)<\/script>/gi; let m;
+  while ((m = re.exec(s))) {
+    const attrs = m[1] || '', body = m[2] || '';
+    if (/src=/.test(attrs)) continue;
+    if (!body.trim()) continue;
+    inlineScripts++;
+    const hash = crypto.createHash('sha256').update(body, 'utf8').digest('base64');
+    if (headers.indexOf("'sha256-" + hash + "'") < 0) unhashed.push(path.relative(ROOT, f));
+  }
+});
+ok('모든 인라인 스크립트가 CSP 해시로 허용', inlineScripts > 0 && unhashed.length === 0, inlineScripts + ' / ' + unhashed.join(', '));
+ok('인라인 이벤트 핸들러(onclick 등) 없음', !/\son(?:click|load|error|input|change|submit)=/i.test(htmls.map((f) => fs.readFileSync(f, 'utf8')).join('\n')));
+
+// 맛보기 티저 전환 — 옛 '유료 1장 무료' 안내 제거·잠금 가드 확인
+const app = read('js/app.js');
+const css = read('css/style.css');
+const terms = read('terms.html');
+ok('옛 1장 무료 문구 제거(맛보기로 통일)', !/1장 무료|2~5장 전체 열기|1장만 먼저 읽기/.test(index + app + terms));
+ok('맛보기 티저 안내 문구(홈·약관·앱)', index.indexOf('맛보기 티저') >= 0 && terms.indexOf('맛보기 티저') >= 0 && app.indexOf('teaser-chapter') >= 0);
+ok('티저 블러 페이드·Q&A 맛보기 CSS', /\.teaser-blur\s*\{[^}]*mask-image/.test(css) && /\.teaser-lock\s*\{/.test(css) && /\.qa-teaser\s*\{/.test(css));
+ok('잠금 유료 테마는 teaser 외 AI 호출 차단', /isTeaserLocked\(curTheme\) && mode !== 'teaser'/.test(app));
+ok('유료 테마 첫 질문까지 잠금(i>0 예외 제거)', !/locked && i > 0/.test(app));
+
+// 오픈소스 라이선스 고지 · AI 기본법 제31조 고지
+ok('terms.html 오픈소스 라이선스 고지 절(#oss)', terms.indexOf('id="oss"') >= 0 && /오픈소스 라이선스 고지/.test(terms));
+ok('MIT 고지 대상 2종(KoreanLunarCalendar·manseryeok)과 저작권자', /KoreanLunarCalendar/.test(terms) && /Copyright \(c\) 2016 usingsky/.test(terms) &&
+  /yhj1024\/manseryeok/.test(terms) && /Copyright \(c\) 2025 Yoohyojun/.test(terms));
+ok('MIT 허가 문구 원문 게재', /Permission is hereby granted, free of charge/.test(terms) && /THE SOFTWARE IS PROVIDED "AS IS"/.test(terms) &&
+  (terms.match(/Permission is hereby granted, free of charge/g) || []).length >= 2);
+ok('LICENSE 없는 fortuneteller 는 고지·사용 대상에서 제외', terms.indexOf('fortuneteller') < 0 && index.indexOf('fortuneteller') < 0);
+ok('terms.html AI 생성물 고지(인공지능기본법 제31조)', /인공지능기본법/.test(terms) && /제31조/.test(terms) && /생성형 인공지능/.test(terms) && /Google Gemini/.test(terms));
+ok('AI 안내 문구가 Q&A 버튼 위에 있다', /ai-notice/.test(app) && /생성형 AI\(Google Gemini\)가 생성합니다/.test(app) && /\.ai-notice\s*\{/.test(css));
+ok('푸터 오픈소스 라이선스 링크(홈·칼럼·약관)', ['index.html', 'columns.html', 'terms.html', 'privacy.html'].slice(0, 3).every((f) => read(f).indexOf('terms.html#oss') >= 0));
+
+// API 두 호스팅의 보안 규칙 동일성
+const api = read('api/interpret.js'), cf = read('functions/api/interpret.js').replace(/^export /gm, '');
+const norm = (s) => s.replace(/\/\* ---------------- Vercel 어댑터 ---------------- \*\/[\s\S]*$/, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s+/g, ' ').trim();
+ok('interpret Vercel/CF 공통 규칙 동일', norm(api) === norm(cf));
+ok('interpret 양쪽 모두 teaser 모드·절단 지원', /teaserClip/.test(api) && /mode === 'teaser'/.test(api) && /teaserClip/.test(cf));
+const vp = read('api/verify-payment.js'), vpCf = read('functions/api/verify-payment.js').replace(/^export /gm, '');
+const normV = (s) => s.replace(/\/\* ---------------- Vercel 어댑터 ---------------- \*\/[\s\S]*$/, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s+/g, ' ').trim();
+ok('verify-payment Vercel/CF 공통 규칙 동일', normV(vp) === normV(vpCf));
+ok('interpret 에 원본 오류 메시지/스택 응답 없음', !/e\.(message|stack)/.test(api.match(/catch \(e\) \{[\s\S]*?return json[^}]*\}/g)?.join('') || ''));
+ok('verify-payment 에 원본 오류 메시지/스택 응답 없음', !/e\.(message|stack)/.test(vp));
+const rp = read('api/restore-purchase.js'), rpCf = read('functions/api/restore-purchase.js').replace(/^export /gm, '');
+ok('restore-purchase Vercel/CF 공통 규칙 동일', normV(rp) === normV(rpCf));
+ok('restore-purchase 에 원본 오류 메시지/스택 응답 없음', !/e\.(message|stack)/.test(rp));
+ok('클라이언트에 RESTORE_SECRET·폴백 시크릿 문자열 없음', !/RESTORE_SECRET|FALLBACK_RESTORE_SECRET/.test(clientText));
+ok('API 두 호스팅 모두 HMAC 복원 코드·KV 저장 지원', /crypto\.subtle/.test(vp) && /GUMIYA_KV/.test(vp) && /already_used_first_990/.test(vp) && /crypto\.subtle/.test(rp) && /GUMIYA_KV/.test(rp) && /already_used_first_990/.test(rp));
+
+// 2026-12 보강: 구매 복원 · 입력 확인 배지 · 결과 이미지 저장 · OG jpg
+ok('index.html 헤더·페이월 구매 복원 진입점', index.indexOf('id="restoreOpenBtn"') >= 0 && index.indexOf('data-restore-open') >= 0 && app.indexOf('data-restore-open') >= 0);
+ok('결제 모달 입력 확인 배지·구매 복원 버튼·환불 링크', /payBirth/.test(read('js/payment.js')) && /payRestoreBtn/.test(read('js/payment.js')) && /#refund/.test(read('js/payment.js')) && /payContact/.test(read('js/payment.js')));
+ok('terms.html 환불 조항 id=refund', terms.indexOf('id="refund"') >= 0);
+ok('결과 화면 입력 확인 배지·복원 코드 패널', app.indexOf('birthCheckBadge') >= 0 && app.indexOf('receiptPanel') >= 0 && app.indexOf('restoreCodeText') >= 0);
+ok('결과 카드 이미지 캔버스·다운로드 생성기', /drawResultCard/.test(app) && /saveImageBtn/.test(app) && /gumiya-result\.png/.test(app) && /1080/.test(app) && /1350/.test(app));
+ok('OG 이미지 jpg 메타가 모든 페이지에 적용', htmls.filter((f) => !/404\.html$/.test(f)).every((f) => /og-gumiya\.jpg/.test(fs.readFileSync(f, 'utf8'))));
+
+// 2026-12 GA4 이용 통계 — CSP 허용·전 페이지 로드·고지·PII 차단
+const cspLine = (headers.match(/^\s*Content-Security-Policy:.*$/m) || [''])[0];
+ok('CSP script-src 에 googletagmanager 허용', /script-src[^;]*https:\/\/www\.googletagmanager\.com/.test(cspLine));
+ok('CSP connect-src 에 googletagmanager·google-analytics 허용', /connect-src[^;]*https:\/\/www\.googletagmanager\.com/.test(cspLine) &&
+  /connect-src[^;]*https:\/\/www\.google-analytics\.com/.test(cspLine) && /connect-src[^;]*https:\/\/\*\.google-analytics\.com/.test(cspLine));
+ok('CSP img-src 에 google-analytics 허용', /img-src[^;]*https:\/\/www\.google-analytics\.com/.test(cspLine) && /img-src[^;]*https:\/\/\*\.google-analytics\.com/.test(cspLine));
+ok('CSP 에 구글 공식 GA4 필수 도메인(img www.googletagmanager·analytics.google.com)', /img-src[^;]*https:\/\/www\.googletagmanager\.com/.test(cspLine) &&
+  /img-src[^;]*https:\/\/\*\.analytics\.google\.com/.test(cspLine) && /connect-src[^;]*https:\/\/\*\.analytics\.google\.com/.test(cspLine));
+ok('CSP script-src 에 와이드카드·타 분석도메인 추가 없음', !/script-src[^;]*https:\/\/(?!www\.googletagmanager\.com|cdn\.portone\.io|pagead2\.googlesyndication\.com|googleads\.g\.doubleclick\.net|tpc\.googlesyndication\.com|www\.googletagservices\.com|adservice\.google\.com|\*\.portone\.io)[^;\s]+/.test(cspLine));
+
+const analyticsSrc = read('js/analytics.js');
+const paramBlock = (analyticsSrc.match(/var PARAMS = \{([\s\S]*?)\};(?:\s*\/\/|\s*\n)/) || [])[1] || '';
+const forbidden = ['name', 'user_name', 'nickname', 'email', 'phone', 'contact', 'birth', 'birth_date', 'birthday', 'mobile', 'address', 'question', 'ip'];
+ok('GA4 파라미터 허용 목록에 개인식별 항목 없음', paramBlock.length > 50 && forbidden.every((k) => !new RegExp('\\b' + k + '\\s*:').test(paramBlock)), paramBlock.replace(/\s+/g, ' ').slice(0, 160));
+ok('GA4 모듈이 이메일·연락처·날짜 값을 버림', /looksLikePii/.test(analyticsSrc) && /@/.test(analyticsSrc) && /\\d\{4\}/.test(analyticsSrc));
+ok('GA4 모듈이 딥링크 생년월일을 page_location 에서 제거', /KEEP_QUERY/.test(analyticsSrc) && /page_location/.test(analyticsSrc) && /utm_source/.test(analyticsSrc));
+ok('GA4 모듈이 측정 ID 없으면 무요청(no_measurement_id)·익명화 IP', /no_measurement_id/.test(analyticsSrc) && /anonymize_ip:\s*true/.test(analyticsSrc) && /isValidId/.test(analyticsSrc));
+ok('GA4 모듈이 Do Not Track 존중', /doNotTrack/.test(analyticsSrc) && /globalPrivacyControl/.test(analyticsSrc));
+ok('GA4 모듈이 쿠키·저장소에서 개인정보를 읽지 않음', !/gumiya_context_v1|gumiya_unlocks_v1|gumiya_saved|document\.cookie/.test(analyticsSrc));
+
+const allPages = ['index.html', 'columns.html', 'terms.html', 'privacy.html'].concat(
+  fs.readdirSync(path.join(ROOT, 'columns')).filter((f) => /\.html$/.test(f)).map((f) => 'columns/' + f));
+const missingTag = [], dupTag = [], badPath = [];
+allPages.forEach((p) => {
+  const s = read(p);
+  const want = (p.indexOf('columns/') === 0 ? '../' : '') + 'js/analytics.js';
+  const tags = s.match(/<script src="(\.\.\/)?js\/analytics\.js"><\/script>/g) || [];
+  if (!tags.length) missingTag.push(p);
+  if (tags.length > 1) dupTag.push(p);
+  if (s.indexOf('<script src="' + want + '"></script>') < 0) badPath.push(p);
+});
+ok('19개 HTML 페이지 모두 analytics.js 포함', allPages.length === 19 && missingTag.length === 0, missingTag.join(', '));
+ok('analytics.js 상대경로 정확(' + allPages.length + '페이지)', badPath.length === 0, badPath.join(', '));
+ok('페이지당 analytics.js 1회만', dupTag.length === 0, dupTag.join(', '));
+ok('analytics.js 가 본문 마지막(</body> 직전)에 로드', allPages.every((p) => {
+  const s = read(p);
+  const i = s.indexOf('<script src="' + (p.indexOf('columns/') === 0 ? '../' : '') + 'js/analytics.js"></script>');
+  return i > 0 && i < s.lastIndexOf('</body>') && i > s.length - 1200;
+}));
+ok('app.js 퍼널 이벤트 4종 연결', ['saju_calculate', 'theme_open', 'paywall_view', 'share_action'].every((n) => app.indexOf("'" + n + "'") >= 0));
+ok('payment.js 퍼널 이벤트 3종 연결', ['pay_click', 'purchase_complete', 'restore_action'].every((n) => read('js/payment.js').indexOf("'" + n + "'") >= 0));
+ok('결제 완료 이벤트에 KRW·금액 포함', /purchase_complete[\s\S]{0,300}currency:\s*'KRW'/.test(read('js/payment.js')) && /purchase_complete[\s\S]{0,300}value:/.test(read('js/payment.js')));
+
+['Google Analytics 4', 'anonymize_ip', '측정 ID', 'Do Not Track', '_ga', '수집하지 않는 항목'].forEach((t) => {
+  ok('privacy.html GA4 고지: ' + t, privacy.indexOf(t) >= 0);
+});
+ok('privacy.html GA4 고지에 생년월일·이름 미전송 명시', /이름\(닉네임\),\s*생년월일/.test(privacy) || /생년월일[^<]{0,40}전송하지 않습니다/.test(privacy));
+
+const readme = read('README.md');
+ok('README GA4 측정 ID 입력 위치 안내', readme.indexOf('G-XXXXXXXXXX') >= 0 && readme.indexOf('measurementId') >= 0 && readme.indexOf('js/analytics.js') >= 0);
+ok('README GA4 퍼널 이벤트 7종 표기', ['saju_calculate', 'theme_open', 'paywall_view', 'pay_click', 'purchase_complete', 'share_action', 'restore_action'].every((n) => readme.indexOf(n) >= 0));
+
+// 2026-12 쿠키 사전 동의 · 예비창업자 무료 공개 모드 · 실제 문의 이메일
+const launchSrc = read('js/launch-config.js');
+ok('js/launch-config.js 준비 중 안내 문구·무료 모드 스위치', /preLaunchFreeMode:\s*true/.test(launchSrc) &&
+  /정식 오픈 준비 중 · 현재 모든 핵심 운세·만세력 무료 제공/.test(launchSrc));
+ok('index.html 이 analytics.js 보다 먼저 launch-config.js 로드', index.indexOf('<script src="js/launch-config.js"></script>') > 0 &&
+  index.indexOf('js/launch-config.js') < index.indexOf('js/analytics.js'));
+ok('app.js·payment.js 가 오픈 준비 스위치를 읽음', /GUMIYA_LAUNCH_CONFIG/.test(app) && /GUMIYA_LAUNCH_CONFIG/.test(read('js/payment.js')) &&
+  /isPreLaunchFree/.test(read('js/payment.js')) && /isPreLaunchFree/.test(app));
+ok('무료 모드에서 결제창을 열지 않는 가드', /if \(isPreLaunchFree\(\)\) \{[\s\S]{0,200}return false;/.test(read('js/payment.js')));
+ok('결제 문의 이메일이 실제 주소(홈·방침·약관)', index.indexOf('yoojin0092@gmail.com') >= 0 &&
+  privacy.indexOf('yoojin0092@gmail.com') >= 0 && terms.indexOf('yoojin0092@gmail.com') >= 0);
+ok('placeholder 문의 이메일(@gumiya.kr) 제거', !/@gumiya\.kr/.test(htmls.map((f) => fs.readFileSync(f, 'utf8')).join('\n')));
+ok('privacy.html 개인정보 보호책임자·실제 연락처', privacy.indexOf('보호책임자') >= 0 && /유진/.test(privacy) &&
+  privacy.indexOf('privacy@gumiya.kr') < 0);
+ok('privacy.html 무료 등급 Gemini 활용 가능성 고지', privacy.indexOf('무료 등급') >= 0 &&
+  /이름·생년월일·출생 시각 원본을 보내지 않고/.test(privacy));
+ok('privacy.html 에 동의 저장 키·동의 전 미수집 고지', privacy.indexOf('gumiya_cookie_consent') >= 0 &&
+  /동의[^<]{0,40}(뒤|후)에만/.test(privacy) && privacy.indexOf('쿠키 설정') >= 0);
+ok('analytics.js 쿠키 동의 게이트·배너', /gumiya_cookie_consent/.test(analyticsSrc) && /consent_required/.test(analyticsSrc) &&
+  /cookieConsent/.test(analyticsSrc) && /data-consent/.test(analyticsSrc));
+ok('style.css 쿠키 동의 배너·준비 중 안내 스타일', /\.cookie-consent\s*\{/.test(css) && /\.cc-btn\s*\{/.test(css) &&
+  /\.prelaunch-bar\s*\{/.test(css) && /\.price-badge\.prelaunch\s*\{/.test(css));
+ok('README 에 무료 공개 모드·동의 배너 문서화', /preLaunchFreeMode/.test(readme) && /launch-config\.js/.test(readme) &&
+  /gumiya_cookie_consent/.test(readme));
+
+console.log('');
+if (fails.length) { console.log('실패:'); fails.forEach((f) => console.log('  ✗ ' + f)); }
+console.log(`결과: ${pass} 통과 / ${fail} 실패`);
+process.exit(fail ? 1 : 0);

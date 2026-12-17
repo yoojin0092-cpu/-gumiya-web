@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="referrer" content="no-referrer" />
+<title>개인정보처리방침 | 구미야</title>
+<meta name="description" content="구미야 개인정보처리방침. 입력한 생년월일과 시각은 서버로 전송되지 않고 브라우저 안에서만 계산되며, 애드센스 쿠키와 브라우저 저장소 사용 범위를 안내합니다." />
+<meta name="robots" content="index, follow" />
+<link rel="canonical" href="https://gumiya.kr/privacy.html" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="개인정보처리방침 | 구미야" />
+<meta property="og:url" content="https://gumiya.kr/privacy.html" />
+<meta property="og:image" content="https://gumiya.kr/assets/og-gumiya.jpg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:type" content="image/jpeg" />
+<meta property="og:locale" content="ko_KR" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://gumiya.kr/assets/og-gumiya.jpg" />
+<meta name="theme-color" content="#0b0b0f" />
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div class="shell" style="padding-bottom:0;">
+  <header class="site-header">
+    <a class="logo" href="index.html">구미야 🦊<span class="logo-sub">구미호 사주</span></a>
+    <nav class="header-nav">
+      <a href="columns.html">사주 칼럼</a>
+      <a class="nav-cta" href="index.html#saju">무료 계산</a>
+    </nav>
+  </header>
+
+  <main class="doc">
+    <p class="breadcrumb"><a href="index.html">홈</a> › 개인정보처리방침</p>
+    <h1>개인정보처리방침</h1>
+    <p class="meta">시행일 2026년 12월 15일 · 최종 개정 2026년 12월 18일 (이용 통계 사전 동의·AI 전송 내용 고지 보완)</p>
+
+    <p class="lead">구미야(이하 "서비스")는 이용자의 개인정보를 최소한으로 다루고, 사주 계산에 쓰이는 생년월일·시각을 서버로 보내지 않는 것을 원칙으로 합니다.</p>
+
+    <h2>1. 사주 계산에 입력하는 정보</h2>
+    <p>구미야의 만세력 계산기는 이용자가 입력한 <strong>생년월일, 태어난 시각, 성별, (선택 시) 상대방 생년월일</strong>을 사용합니다. 이 정보는 다음과 같이 처리됩니다.</p>
+    <ul>
+      <li>모든 계산은 이용자의 <strong>브라우저(기기) 안에서 자바스크립트로만</strong> 수행됩니다.</li>
+      <li>생년월일·시각 <strong>원본</strong>은 <strong>서버로 전송되지 않으며, 서버에 저장되지 않습니다.</strong></li>
+      <li>AI 해설(선택 기능)을 요청한 경우에는 계산이 끝난 <strong>여덟 글자 요약</strong>과 질문, 이용자가 직접 고른 <strong>연애 상태·직업</strong>, 입력한 <strong>고민 한 줄</strong>, 같은 브라우저에 저장된 최근 질문·답변 요약이 전송됩니다. 생년월일·시각 원본, <strong>이름(닉네임)</strong>, 출생지, 나이, 별자리, 혈액형, 타로, 연락처, 주소, 결제 정보는 전송하지 않습니다. 질문·고민·최근 대화에 이메일·전화번호·주민등록번호·카드번호·URL·이름이 들어 있으면 전송 전에 자동으로 마스킹됩니다. (아래 3항)</li>
+      <li>'계산하기'를 누르면 입력값이 이 기기 브라우저 안에서 계산되고, 아래 브라우저 저장소에 저장됩니다. 저장을 원하지 않으면 브라우저 설정에서 사이트 데이터를 삭제할 수 있습니다.</li>
+      <li>공유 링크를 복사하면 생년월일·시각이 주소(URL)에 포함될 수 있습니다. 링크를 다른 사람에게 보낼지 여부는 이용자가 결정합니다. 외부 사이트로 요청을 보낼 때는 Referrer-Policy: no-referrer로 이 주소를 넘기지 않습니다.</li>
+    </ul>
+
+    <h2>1-b. 브라우저 저장소(localStorage)에 저장되는 항목</h2>
+    <p>구미야는 회원가입·로그인 없이 아래 항목을 이용자 기기의 브라우저 저장소에만 저장합니다. 서버로 자동 전송되지 않으며, 이용자가 브라우저 데이터를 지우면 함께 삭제됩니다.</p>
+    <div class="table-scroll"><table class="data"><thead><tr><th>키</th><th>저장 내용</th><th>보관 시점</th></tr></thead><tbody>
+      <tr><td><code>gumiya_context_v1</code></td><td>입력한 생년월일·시각(또는 시간 모름), 달력 종류, 출생지 보정값, 성별, 현재 상황(이름·연애 상태·직업·고민), 계산 요약, 최근 본 테마 8개, 최근 질문·답변 12개, 혈액형·타로 선택값</td><td>계산·질문 시 저장, 브라우저 데이터 삭제 시까지</td></tr>
+      <tr><td><code>gumiya_saved</code></td><td>'보관함에 담기'를 누른 풀이의 생년월일·시각, 성별, 테마, 제목, 저장 시각 (최대 20개)</td><td>보관함에 담을 때 저장</td></tr>
+      <tr><td><code>gumiya_unlocks_v1</code></td><td>결제로 연 유료 테마 ID(패스 상품 ID 포함), 결제번호(paymentId)·주문번호, 구매 복원 코드, 결제 금액, 결제 수단, 데모/실결제 구분, 열람권 발급 시각</td><td>결제 확인 후 저장</td></tr>
+      <tr><td><code>gumiya_purchases_v1</code></td><td>구매한 상품 ID·주문번호(결제번호)·구매 복원 코드·금액·구매 시각 (최대 20건. 이메일·연락처 원문은 저장하지 않음)</td><td>결제·복원 시 저장</td></tr>
+      <tr><td><code>gumiya_sound_v1</code></td><td>배경음악 켜기/끄기 설정값</td><td>사운드 버튼 조작 시</td></tr>
+      <tr><td><code>gumiya_shrine_v1</code></td><td>신당 오프닝을 본 마지막 시각</td><td>오프닝을 닫을 때</td></tr>
+      <tr><td><code>gumiya_analytics_id</code></td><td>로컬에서 GA4를 임시로 켜 볼 때 쓰는 측정 ID (선택 사항 · 일반 방문자에게는 저장되지 않음)</td><td>개발자가 직접 설정할 때만</td></tr>
+      <tr><td><code>gumiya_cookie_consent</code></td><td>이용 통계(GA4) 쿠키 동의 여부 — <code>granted</code>(동의) 또는 <code>denied</code>(거부). 동의하기 전에는 값이 저장되지 않습니다</td><td>배너에서 동의·거부를 누를 때</td></tr>
+    </tbody></table></div>
+    </ul>
+
+    <h2>2. 서버가 수집하는 정보</h2>
+    <p>서비스는 회원가입을 받지 않으며 이름·연락처·주민등록번호 등 개인을 식별하는 정보를 수집하지 않습니다. 다만 서비스 운영을 위해 아래 정보가 자동으로 생성·기록될 수 있습니다.</p>
+    <ul>
+      <li>접속 기록(IP 주소, 접속 시각, 브라우저 종류, 요청한 페이지) — 호스팅 사업자의 표준 접속 로그</li>
+      <li>오류·장애 대응을 위한 진단 정보</li>
+    </ul>
+    <p>위 정보는 통계 목적과 서비스 안정성 확보 목적으로만 사용하며, 개인을 식별하는 데 사용하지 않습니다.</p>
+
+    <h2>3. AI 해설 기능이 보내는 정보</h2>
+    <p>구미야는 캐릭터가 이어서 답하는 AI 해설 기능을 제공할 수 있습니다. 이 기능은 이용자가 풀이 화면에서 질문을 보내거나 해설을 요청할 때만 동작합니다.</p>
+    <ul>
+      <li><strong>전송 항목</strong>: 브라우저에서 계산이 끝난 사주 요약(여덟 글자, 일간, 신강·신약, 오행 분포, 용신·희신·기신, 현재 대운·세운, 신살·합충, 사주 추정 MBTI와 유형별 궁합 요약, 오늘의 일진 점수, 시간 모름 여부), 선택한 주제, 캐릭터 정보, 이용자가 입력한 질문, 이용자가 선택한 연애 상태·직업과 입력한 고민 한 줄, 같은 브라우저에 저장된 최근 질문·답변 요약</li>
+      <li><strong>전송하지 않는 항목</strong>: 생년월일·시각 원본, 이름(닉네임 — 화면 표시에만 사용), 출생지·경도 보정값, 달력 종류, 정확한 나이, 별자리, 혈액형, 타로 선택값, 연락처, 주소, 결제 정보</li>
+      <li><strong>최소화 및 자동 마스킹</strong>: 이름(닉네임)은 질문·고민·최근 대화 문장에 들어 있어도 전송 전에 '고객'으로 치환합니다. 이메일·휴대전화번호·주민등록번호·카드번호·URL도 서버로 보내기 전에 브라우저에서 가리고, 서버에서도 한 번 더 지웁니다. 다만 자동 마스킹은 완전하지 않으므로 고민 한 줄에 민감한 개인정보를 적지 마세요.</li>
+      <li><strong>처리 목적</strong>: 해설 문장 생성 1회. 서버는 요청 본문을 저장하지 않으며, 생성된 문장을 데이터베이스에 보관하지 않습니다. 남용 방지를 위해 IP 주소별 분당 요청 수를 메모리에서만 잠시 세고, 호스팅 사업자의 표준 접속 로그(IP·시각·요청 경로)가 남을 수 있습니다.</li>
+      <li><strong>처리 위탁</strong>: Google LLC의 Gemini API를 사용하며, 요청·응답은 국외(미국 등 Google 데이터 센터 소재지)에서 처리될 수 있습니다. <strong>구미야는 현재 Gemini API 무료 등급을 사용합니다.</strong> 무료 등급에서 Google은 전송된 내용을 자사 제품·서비스 개선에 활용할 수 있고, 품질·남용 검토를 위해 제한된 인원이 열람할 수 있습니다(Google API 약관). 이를 줄이기 위해 구미야는 <strong>이름·생년월일·출생 시각 원본을 보내지 않고</strong>, 계산이 끝난 간지(여덟 글자)·오행·대운 요약과 이용자가 적은 고민 한 줄만 보냅니다. 민감한 내용은 고민란에 적지 마세요. 유료 등급으로 바꾸면 이 항목을 갱신해 알립니다.</li>
+      <li><strong>거부 방법</strong>: AI 해설을 요청하지 않으면 전송되지 않으며, 사주 계산·1장 풀이·오늘의 기운은 AI 없이도 모두 동작합니다.</li>
+    </ul>
+
+    <h2>4. 쿠키 및 제3자 광고</h2>
+    <p>서비스는 <strong>Google AdSense</strong>를 통해 광고를 게재할 수 있습니다.</p>
+    <ul>
+      <li>Google을 포함한 제3자 광고 사업자는 쿠키를 사용하여 이용자가 이 사이트 또는 다른 사이트를 방문한 기록을 기반으로 광고를 게재합니다.</li>
+      <li>Google은 광고 쿠키를 사용하여 이용자에게 맞춤 광고를 제공합니다. 이용자는 <a class="inline" href="https://www.google.com/settings/ads" rel="nofollow noopener" target="_blank">Google 광고 설정</a>에서 맞춤 광고를 해제할 수 있습니다.</li>
+      <li>제3자 광고 사업자의 쿠키 사용을 원하지 않는 경우 <a class="inline" href="https://www.aboutads.info/choices/" rel="nofollow noopener" target="_blank">aboutads.info</a>에서 옵트아웃할 수 있습니다.</li>
+      <li>Google의 광고 기술에 대한 자세한 내용은 <a class="inline" href="https://policies.google.com/technologies/ads?hl=ko" rel="nofollow noopener" target="_blank">Google 광고 정책</a>을 참고하십시오.</li>
+      <li>서비스는 광고 식별을 위해 자체적으로 개인 식별 쿠키를 만들지 않습니다.</li>
+    </ul>
+
+    <h2>4-b. 익명 이용 통계 (Google Analytics 4)</h2>
+    <p>서비스는 어떤 칼럼·테마·결제 단계가 실제로 읽히는지 알기 위해 <strong>Google Analytics 4(GA4)</strong>로 이용 통계를 수집할 수 있습니다. <strong>첫 방문 시 화면 하단에 쿠키 동의 배너를 띄우고, 이용자가 “동의”를 누른 뒤에만</strong> 통계 스크립트를 불러옵니다.</p>
+    <ul>
+      <li><strong>동의 전</strong>: 통계 스크립트를 내려받지 않고 GA4 쿠키도 만들지 않습니다. “거부”를 누르면 쿠키 없이 그대로 이용할 수 있고, 사주 계산·풀이 열람 기능은 모두 정상 동작합니다.</li>
+      <li><strong>동의 저장</strong>: 선택값은 이용자 기기의 <code>gumiya_cookie_consent</code>(<code>granted</code> 또는 <code>denied</code>)에만 저장되며 서버로 보내지 않습니다.</li>
+      <li><strong>선택 변경·철회</strong>: 페이지 하단의 “쿠키 설정”을 누르면 배너가 다시 열리고, 언제든 동의를 거부로 바꿀 수 있습니다. 또는 브라우저 저장소에서 <code>gumiya_cookie_consent</code>를 지우면 다음 방문에 다시 물어봅니다.</li>
+      <li><strong>수집 항목</strong>: 방문한 페이지, 유입 경로(검색·링크), 기기·브라우저·화면 크기, 그리고 사주 계산·테마 열람·결제 안내 노출·결제 클릭·결제 완료·결과 공유·구매 복원 시도 같은 <strong>이용 이벤트(테마 ID, 상품 ID, 금액, 성별, 달력 종류, 출생 시각 입력 여부, MBTI 입력 여부)</strong>. IP 주소는 익명화(anonymize_ip)되어 저장됩니다.</li>
+      <li><strong>수집하지 않는 항목</strong>: 이름(닉네임), 생년월일, 출생 시각, 출생지, 연락처·이메일, 질문·고민 내용은 GA4로 전송하지 않습니다. 주소에 붙는 생년월일 딥링크 파라미터도 전송 전에 제거합니다.</li>
+      <li><strong>쿠키</strong>: GA4가 설정하는 <code>_ga</code>·<code>_ga_*</code> 쿠키는 방문자 수를 구분하기 위한 것으로 최대 2년간 유지됩니다. 브라우저에서 쿠키를 지우거나 차단하면 이후 수집되지 않습니다.</li>
+      <li><strong>거부 방법</strong>: 브라우저의 추적 금지(Do Not Track) 또는 Global Privacy Control 신호를 보내면 통계 수집을 하지 않습니다. 배너에서 “거부”를 선택하거나 쿠키를 거부해도 사주 계산·풀이 열람 기능은 모두 정상 동작합니다.</li>
+      <li><strong>처리 위탁</strong>: Google LLC — GA4 데이터는 국외(미국 등 Google 데이터 센터 소재지)에서 처리될 수 있습니다. 자세한 내용은 <a class="inline" href="https://policies.google.com/privacy?hl=ko" rel="nofollow noopener" target="_blank">Google 개인정보처리방침</a>을 참고하십시오.</li>
+    </ul>
+
+    <h2>5. 보관 기간</h2>
+    <ul>
+      <li>브라우저 저장소 데이터(위 1-b항의 키): 이용자가 브라우저 데이터를 삭제할 때까지 이용자 기기에 보관됩니다. 서비스는 이를 열람할 수 없습니다.</li>
+      <li>AI 요청 본문·생성 문장: 서버에 저장하지 않습니다. 요청 처리 중에만 메모리에서 사용하고 응답 후 폐기합니다.</li>
+      <li>접속 로그: 호스팅 사업자 정책에 따르며, 통상 90일 이내에 파기됩니다.</li>
+      <li>익명 이용 통계(GA4): 측정 ID가 설정된 경우에만 수집되며, 이벤트 데이터는 Google Analytics 보관 설정(기본 2개월~최대 14개월)에 따라 보관 후 자동 삭제됩니다.</li>
+    </ul>
+
+    <h2>6. 이용자의 권리</h2>
+    <p>이용자는 언제든지 브라우저 설정에서 저장된 데이터(보관함)를 삭제할 수 있고, 쿠키 저장을 거부하거나 이미 한 동의를 철회할 수 있습니다(4-b항). 쿠키를 거부해도 사주 계산 기능은 정상적으로 동작합니다.</p>
+
+    <h2>7. 아동의 개인정보</h2>
+    <p>서비스는 만 14세 미만 아동을 대상으로 하지 않으며, 아동의 개인정보를 의도적으로 수집하지 않습니다.</p>
+
+    <h2>8. 개인정보 처리의 위탁 및 국외 이전</h2>
+    <p>서비스는 유료 풀이 결제를 위해 PortOne(주식회사 포트원) 또는 토스페이먼츠 등 전자지급결제대행사를 이용할 수 있습니다. <strong>사업자등록 전 준비 기간에는 유료 결제를 받지 않으므로 결제 정보가 처리되지 않습니다.</strong> 결제를 시작하면 결제창에서 카드번호 등 결제 수단 정보는 결제 사업자가 직접 처리하며, 서비스는 카드번호 전체를 저장하지 않습니다.</p>
+    <p>결제 후 서버(/api/verify-payment)는 이용자 브라우저로부터 <strong>결제번호(paymentId)·상품·테마 ID</strong>와 선택 입력한 <strong>이메일 또는 연락처</strong>를 받아, PortOne에 결제 상태·금액을 조회합니다. 서버가 PortOne에 보내는 인증 시크릿은 환경변수에만 있고 브라우저에 노출되지 않습니다. 서버는 결제 확인 후 paymentId 1회용 기록과 구매 내역(상품 ID·주문번호·금액·HMAC 서명 복원 코드)을 저장하며, Cloudflare KV(<code>GUMIYA_KV</code>)가 설정된 경우 그곳에 영속 보관하고 설정되지 않은 경우 서버 메모리에만 임시로 둡니다. 이메일·연락처는 원문을 저장하지 않고 SHA-256 해시만 저장해 같은 연락처의 첫 체험 990원 중복 사용을 막고, 구매 조회(/api/restore-purchase)에만 씁니다. 확인이 끝나면 브라우저의 <code>gumiya_unlocks_v1</code>과 <code>gumiya_purchases_v1</code>에 테마 ID·결제번호·금액·수단·시각·복원 코드를 저장합니다.</p>
+    <p>정적 웹사이트 특성상 브라우저 저장소의 열람권은 기기 소유자가 개발자도구로 직접 수정할 수 있습니다. 실결제 서비스에서는 서버측 영속 저장소(예: Cloudflare KV/D1)에 결제번호를 1회용으로 기록하고, 유료 풀이 본문을 서버에서 서명·전달하는 방식으로 보강해야 합니다.</p>
+    <p>서비스는 광고 게재를 위해 Google LLC의 AdSense를 사용합니다. 이 과정에서 광고 게재 목적의 쿠키 및 접속 정보가 국외(미국 등 Google 데이터 센터 소재지)로 이전될 수 있습니다. 이전되는 항목은 개인을 식별하지 않는 접속·광고 관련 정보입니다.</p>
+
+    <h2>9. 방침의 변경</h2>
+    <p>이 방침이 변경되는 경우 본 페이지에 변경 사항과 시행일을 게시합니다. 중요한 변경이 있는 경우 서비스 화면에 별도로 안내합니다.</p>
+
+    <h2>10. 문의 및 개인정보 보호책임자</h2>
+    <p>개인정보 처리에 관한 문의, 열람·정정·삭제·처리정지 요구는 아래로 연락해 주십시오.</p>
+    <p>개인정보 보호책임자: <strong>유진</strong></p>
+    <p>이메일: <strong>yoojin0092@gmail.com</strong></p>
+
+    <div class="callout" style="margin-top:26px;">
+      이 페이지는 서비스 운영자가 실제 운영 환경에 맞추어 사업자 정보(상호·대표·연락처)를 추가로 기재해야 하는 문서입니다. 정식 오픈 전에 내용을 확인해 주세요.
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-links">
+      <a href="columns.html">사주 칼럼</a>
+      <a href="privacy.html">개인정보처리방침</a>
+      <a href="terms.html">이용약관</a>
+      <a href="index.html">홈</a>
+    </div>
+    <p class="footer-note">© 2026 구미야.</p>
+  </footer>
+</div>
+<script src="js/analytics.js"></script>
+</body>
+</html>

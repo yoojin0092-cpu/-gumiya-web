@@ -1,0 +1,13 @@
+# robots.txt — 구미야
+# 광고 크롤러(AdSense) 허용, 나머지 일반 크롤러 허용
+User-agent: *
+Allow: /
+Disallow: /tools/
+
+User-agent: Mediapartners-Google
+Allow: /
+
+User-agent: AdsBot-Google
+Allow: /
+
+Sitemap: https://gumiya.kr/sitemap.xml
