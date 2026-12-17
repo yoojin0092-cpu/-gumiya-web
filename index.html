@@ -105,6 +105,7 @@
   <header class="site-header">
     <a class="logo" href="index.html">구미야 🦊<span class="logo-sub">구미호 사주</span></a>
     <nav class="header-nav" aria-label="주요 메뉴">
+      <button type="button" class="sound-toggle header-sound" id="soundBtn" aria-pressed="true" aria-label="배경음악 켜기 또는 끄기">🔊 사운드 ON</button>
       <button type="button" class="header-restore" id="restoreOpenBtn" data-restore-open>구매 복원</button>
       <a href="columns.html">사주 칼럼</a>
       <a href="#saju">무료 계산</a>
@@ -147,8 +148,8 @@
       <span class="energy-score" id="energyScore" hidden><b>—</b><i>점</i><em></em></span>
     </button>
 
-    <!-- 사주 입력 -->
-    <section class="wrap sec" id="saju">
+    <!-- 사주 입력 (신당 인서트에서 '내 사주 보기'를 누르면 JS가 부드럽게 드러낸다) -->
+    <section class="wrap sec" id="saju" hidden>
       <div class="panel">
         <div class="panel-head">
           <div>
@@ -422,21 +423,13 @@
   <div class="shrine-vignette" aria-hidden="true"></div>
 
   <button type="button" class="sound-toggle shrine-sound" id="shrineSound" aria-pressed="true" aria-label="배경음악 켜기 또는 끄기">🔊 사운드 ON</button>
-  <button type="button" class="shrine-skip" id="shrineSkip">스토리 스킵하기 <span aria-hidden="true">›</span></button>
 
   <div class="shrine-stage" id="shrineStage">
     <p class="shrine-kicker">九尾夜 · 구미호 신당</p>
     <h2 class="shrine-line">네 운명이 궁금해 찾아왔구나.<br />마주할 자신이 있다면 들어오거라</h2>
     <p class="shrine-sub">열두 달의 기운과 여덟 글자가 이 문 뒤에 있다.</p>
-    <button type="button" class="shrine-enter" id="shrineEnter">지금 신당으로 입장하기</button>
-    <p class="shrine-foot">문을 열면 사주판이 펼쳐집니다. 언제든 건너뛸 수 있어요.</p>
-  </div>
-
-  <div class="shrine-choice" id="shrineChoice" hidden>
-    <span class="sc-step" id="shrineStep">첫 번째 문</span>
-    <p class="sc-text" id="shrineText"></p>
-    <div class="sc-btns" id="shrineBtns"></div>
-    <button type="button" class="shrine-skip inline" id="shrineSkip2">스토리 스킵하기 <span aria-hidden="true">›</span></button>
+    <button type="button" class="shrine-enter" id="shrineEnter">내 사주 보기</button>
+    <p class="shrine-foot">버튼을 누르면 사주판이 펼쳐집니다. 생년월일만 넣으면 무료로 계산해 드려요.</p>
   </div>
 </div>
 

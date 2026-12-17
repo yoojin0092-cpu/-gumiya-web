@@ -189,8 +189,8 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     })());
     ok('배경음악 파일 존재', fs.existsSync(path.join(ROOT, 'assets/shrine-bgm.mp3')) &&
       fs.statSync(path.join(ROOT, 'assets/shrine-bgm.mp3')).size < 3 * 1024 * 1024);
-    ok('사운드 토글 버튼(신당·프리뷰)', !!d.getElementById('shrineSound') && !!d.getElementById('storySound') &&
-      d.querySelectorAll('.sound-toggle').length === 2);
+    ok('사운드 토글 버튼(헤더·신당·프리뷰)', !!d.getElementById('soundBtn') && !!d.getElementById('shrineSound') &&
+      !!d.getElementById('storySound') && d.querySelectorAll('.sound-toggle').length === 3);
     ok('인트로 대사(캐릭터)', d.getElementById('storyText').textContent.length > 6,
       d.getElementById('storyText').textContent);
     ok('인트로 안내 문구', d.getElementById('storySub').textContent.indexOf('화면을 누르면') >= 0,
@@ -239,7 +239,7 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     d.getElementById('storyClose').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     await wait(80);
     ok('프리뷰 닫기', d.getElementById('storyOverlay').hidden);
-    ok('프리뷰 닫으면 배경음악 정지', window.__bgmPlayed === false);
+    ok('프리뷰 닫아도 배경음악은 이어진다', window.__bgmPlayed === true);
   }
 
   /* ---------- 2-b-2. 테마 카드 '맛보기' 배지 → 몰입형 프리뷰 바로 열기 ---------- */
@@ -777,53 +777,65 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
       d.querySelectorAll('#sec-allin .ai-badge')[2].textContent);
   }
 
-  /* ---------- 8-e. 구미호 신당 입장 오프닝 (첫 방문 전용 dom) ---------- */
+  /* ---------- 8-e. 첫 화면: 신당 인서트 → '내 사주 보기' → 만세력 입력 폼 ---------- */
   {
     const sdom = loadPage('index.html');
-    const sd = sdom.window.document;
+    const sw = sdom.window, sd = sw.document;
     const ov = sd.getElementById('shrineIntro');
     let opened = false;
-    for (let i = 0; i < 40 && !opened; i++) { await wait(100); opened = ov && !ov.hidden; }
-    ok('첫 방문에 신당 오프닝', opened);
-    ok('오프닝 대사', sd.querySelector('.shrine-line').textContent.indexOf('마주할 자신이 있다면') >= 0,
+    for (let i = 0; i < 20 && !opened; i++) { await wait(50); opened = ov && !ov.hidden; }
+    ok('진입 즉시 신당 인서트 표시', opened);
+    ok('인서트 대사', sd.querySelector('.shrine-line').textContent.indexOf('마주할 자신이 있다면') >= 0,
       sd.querySelector('.shrine-line').textContent);
-    ok('입장 버튼 문구', sd.getElementById('shrineEnter').textContent.indexOf('지금 신당으로 입장하기') >= 0);
-    ok('스킵 버튼 2개', sd.querySelectorAll('.shrine-skip').length === 2);
+    ok('인서트 메인 CTA = 내 사주 보기', sd.getElementById('shrineEnter').textContent.trim() === '내 사주 보기',
+      sd.getElementById('shrineEnter').textContent);
+    ok('2컷 선택지(주변을 둘러보기) 완전 삭제', !sd.getElementById('shrineChoice') &&
+      !sd.querySelector('#shrineIntro .sc-btn') && sd.querySelectorAll('.shrine-skip').length === 0);
     ok('오프닝 비주얼 로컬 에셋', (function () {
       const img = sd.querySelector('.shrine-art img');
       return img && img.getAttribute('src').indexOf('assets/') === 0;
     })());
+    ok('진입 시 만세력 입력 폼은 숨겨져 있음', sd.getElementById('saju').hidden === true);
+    ok('진입 시 BGM 재생 시도', sw.__bgmPlayed === true);
+    ok('인서트 사운드 버튼 기본 ON', sd.getElementById('shrineSound').getAttribute('aria-pressed') === 'true' &&
+      sd.getElementById('shrineSound').textContent.indexOf('ON') >= 0, sd.getElementById('shrineSound').textContent);
 
     sd.getElementById('shrineEnter').dispatchEvent(new sdom.window.MouseEvent('click', { bubbles: true }));
-    await wait(120);
-    ok('신당 입장 탭 시 BGM 재생', sdom.window.__bgmPlayed === true);
-    ok('입장 후 선택지 표시', !sd.getElementById('shrineChoice').hidden && sd.getElementById('shrineStage').hidden);
-    const btns = sd.querySelectorAll('#shrineBtns .sc-btn');
-    ok('1컷 선택지 2개', btns.length === 2, String(btns.length));
-    ok('1컷 선택지 문구', sd.getElementById('shrineBtns').textContent.indexOf('주변을 둘러보기') >= 0 &&
-      sd.getElementById('shrineBtns').textContent.indexOf('바로 사주판 펼치기') >= 0);
-    btns[0].dispatchEvent(new sdom.window.MouseEvent('click', { bubbles: true }));
-    await wait(80);
-    ok('2컷으로 진행', sd.getElementById('shrineText').textContent.indexOf('여덟 글자') >= 0,
-      sd.getElementById('shrineText').textContent.slice(0, 40));
-    ok('2컷 선택지 문구', sd.getElementById('shrineBtns').textContent.indexOf('오늘의 기운부터 보기') >= 0);
-    sd.querySelector('#shrineBtns [data-shrine="saju"]').dispatchEvent(new sdom.window.MouseEvent('click', { bubbles: true }));
-    await wait(80);
-    ok('선택 후 오프닝 닫힘', sd.getElementById('shrineIntro').hidden);
-    ok('본 기록 저장', !!sdom.window.localStorage.getItem('gumiya_shrine_v1'));
+    await wait(140);
+    ok('내 사주 보기 → 인서트 닫힘', sd.getElementById('shrineIntro').hidden);
+    ok('내 사주 보기 → BGM 재생 유지', sw.__bgmPlayed === true);
+    ok('내 사주 보기 → 만세력 입력 폼 표시', sd.getElementById('saju').hidden === false);
+    ok('입력 폼 부드러운 등장(calc-in)', sd.getElementById('saju').classList.contains('calc-in'));
+    ok('입력 폼 제목·계산 버튼', sd.querySelector('#saju .panel-title').textContent.indexOf('내 사주 만세력 계산') >= 0 &&
+      !!sd.getElementById('calcBtn') && !!sd.getElementById('birthDate'));
+    ok('본 기록 저장', !!sw.localStorage.getItem('gumiya_shrine_v1'));
 
     sd.getElementById('shrineOpenBtn').dispatchEvent(new sdom.window.MouseEvent('click', { bubbles: true }));
     await wait(80);
-    ok('홈 버튼으로 다시 열기', !sd.getElementById('shrineIntro').hidden);
-    sd.getElementById('shrineSkip').dispatchEvent(new sdom.window.MouseEvent('click', { bubbles: true }));
-    await wait(80);
-    ok('스킵하면 닫힘', sd.getElementById('shrineIntro').hidden);
+    ok('홈 버튼으로 인서트 다시 열기', !sd.getElementById('shrineIntro').hidden);
 
+    // 재방문(이미 본 기록이 있어도)에도 입구 인서트는 다시 뜨고 폼은 다시 숨어 있다
     const sdom2 = loadPage('index.html', '', { gumiya_shrine_v1: '1' });
-    await wait(900);
-    ok('재방문엔 오프닝 안 뜸', sdom2.window.document.getElementById('shrineIntro').hidden);
+    await wait(200);
+    ok('재방문에도 인서트 표시', !sdom2.window.document.getElementById('shrineIntro').hidden &&
+      sdom2.window.document.getElementById('saju').hidden === true);
+
+    // 딥링크(?d=...&id=...)는 결과가 바로 보이고, 입력 폼도 열려 있다
+    const sdom3 = loadPage('index.html', '?d=1993-10-22&t=08:00&g=%EC%97%AC&id=reunion');
+    await wait(500);
+    ok('딥링크 진입엔 인서트 없음', sdom3.window.document.getElementById('shrineIntro').hidden);
+    ok('딥링크 진입엔 결과 화면', sdom3.window.document.getElementById('view-result').classList.contains('active'));
+
+    // #saju로 진입하면 인서트 없이 입력 폼이 바로 보인다
+    const sdom4 = loadPage('index.html', '#saju');
+    await wait(200);
+    ok('#saju 진입엔 인서트 없이 입력 폼', sdom4.window.document.getElementById('shrineIntro').hidden &&
+      sdom4.window.document.getElementById('saju').hidden === false);
+
     sdom.window.close();
     sdom2.window.close();
+    sdom3.window.close();
+    sdom4.window.close();
   }
 
   /* ---------- 8-b. 2026-12 보강: 입력 확인 배지 · 결제 모달 안내 · 복원 코드 ---------- */

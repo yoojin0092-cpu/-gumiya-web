@@ -287,8 +287,9 @@
     var h = (location.hash || '#home').replace('#', '');
     if (h === 'saju') {
       showView('home');
-      var t = $('saju');
-      if (t) setTimeout(function () { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+      revealCalc(true);
+      var bd = $('birthDate');
+      if (bd) setTimeout(function () { try { bd.focus({ preventScroll: true }); } catch (e) {} }, 420);
       return;
     }
     if (['home', 'all', 'saved', 'result'].indexOf(h) >= 0) {
@@ -1343,18 +1344,6 @@
 
   /* ---------------- 구미호 신당 오프닝 ---------------- */
   var SHRINE_KEY = 'gumiya_shrine_v1';
-  var SHRINE_STEPS = [
-    {
-      step: '첫 번째 문',
-      text: '문이 열린다. 향 냄새와 촛불, 그리고 낮게 깔린 웃음소리. 어둠 속에서 여우불 하나가 길을 밝힌다.',
-      opts: [['주변을 둘러보기', 'look'], ['바로 사주판 펼치기', 'saju']]
-    },
-    {
-      step: '두 번째 문',
-      text: '신당 안쪽, 여덟 글자가 새겨진 나무판이 놓여 있다. 옆에는 낡은 방명록과 아직 꺼지지 않은 촛불. 어디부터 볼까.',
-      opts: [['사주판 펼치기', 'saju'], ['오늘의 기운부터 보기', 'today']]
-    }
-  ];
 
   function shrineGo(target) {
     closeShrine();
@@ -1363,30 +1352,13 @@
       return;
     }
     showView('home');
-    var el = $('saju');
-    if (el) setTimeout(function () { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
-    var birth = $('birthDate');
-    if (birth) setTimeout(function () { try { birth.focus({ preventScroll: true }); } catch (e) {} }, 420);
-  }
-
-  function shrineStep(i) {
-    var st = SHRINE_STEPS[i];
-    if (!st) { shrineGo('saju'); return; }
-    if ($('shrineStep')) $('shrineStep').textContent = st.step;
-    if ($('shrineText')) $('shrineText').textContent = st.text;
-    if ($('shrineBtns')) {
-      $('shrineBtns').innerHTML = st.opts.map(function (o) {
-        return '<button type="button" class="sc-btn' + (o[1] === 'saju' ? ' primary' : '') + '" data-shrine="' + o[1] + '" data-next="' + (o[1] === 'look' ? (i + 1) : '') + '">' + esc(o[0]) + '</button>';
-      }).join('');
-    }
+    revealCalc(true);
   }
 
   function openShrine() {
     var ov = $('shrineIntro');
     if (!ov) return;
     ov.hidden = false;
-    if ($('shrineStage')) $('shrineStage').hidden = false;
-    if ($('shrineChoice')) $('shrineChoice').hidden = true;
     syncSoundUi();
     playBgm();
     try { document.body.style.overflow = 'hidden'; } catch (e) {}
@@ -1399,13 +1371,43 @@
     ov.hidden = true;
     try { document.body.style.overflow = ''; } catch (e) {}
     try { localStorage.setItem(SHRINE_KEY, String(Date.now())); } catch (e) {}
-    if (!anyOverlayOpen()) pauseBgm();
+    // 배경음악은 인서트를 닫아도 계속 흐른다(기본 ON) — 사용자가 사운드 버튼으로 끊 때만 멈춘다.
   }
 
   function shrineEnter() {
-    if ($('shrineStage')) $('shrineStage').hidden = true;
-    if ($('shrineChoice')) $('shrineChoice').hidden = false;
-    shrineStep(0);
+    // 인서트의 '내 사주 보기' → BGM을 확실히 켜고, 인서트를 닫고, 만세력 입력 폼을 부드럽게 띄운다.
+    playBgm();
+    closeShrine();
+    showView('home');
+    revealCalc(true);
+  }
+
+  /** 입력 폼(#saju)을 부드럽게 드러낸다. 스크롤은 scroll=false 로 끌 수 있다. */
+  function revealCalc(scroll) {
+    var sec = $('saju');
+    if (!sec) return null;
+    if (sec.hidden) {
+      sec.hidden = false;
+      sec.classList.remove('calc-in');
+      void sec.offsetWidth; // 리플로우 → 애니메이션 재시작
+      sec.classList.add('calc-in');
+      setTimeout(function () { sec.classList.remove('calc-in'); }, 900);
+    }
+    if (scroll !== false) {
+      setTimeout(function () {
+        try { sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { try { sec.scrollIntoView(); } catch (e2) {} }
+      }, 60);
+    }
+    return sec;
+  }
+
+  /** 딥링크·결과 화면·지정 화면(#saju 등)으로 바로 들어온 경우에는 인서트를 띄우지 않는다. */
+  function skipShrineInsert() {
+    if (location.search) return true;
+    var h = (location.hash || '').replace('#', '');
+    if (h && h !== 'home') return true;
+    if (state.reading) return true;
+    return false;
   }
 
   /* ---------------- 결과 렌더 ---------------- */
@@ -1870,8 +1872,7 @@
   function editBirthInfo() {
     if (Pay && Pay.close) { try { Pay.close(); } catch (e) {} }
     showView('home');
-    var sec = $('saju');
-    if (sec) setTimeout(function () { try { sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} }, 30);
+    revealCalc(true);
     var bd = $('birthDate');
     if (bd) setTimeout(function () { try { bd.focus({ preventScroll: true }); } catch (e) {} }, 120);
     toast('생년월일·시간을 고친 뒤 다시 계산하면 바로 반영돼요.');
@@ -2505,45 +2506,46 @@
 
   /* ---------------- 배경음악 (구미호 신당 BGM) ---------------- */
   var SOUND_KEY = 'gumiya_sound_v1';
-  var bgmOn = true;            // 사용자의 '켜기/끄기' 설정 (localStorage에 저장)
-  var bgmNeedsGesture = false; // 브라우저가 자동재생을 막아 실제로는 멈춰 있는 상태
+  var bgmOn = true;            // 사용자의 '켜기/끄기' 설정 (localStorage에 저장) — 기본 ON
+  var bgmNeedsGesture = false; // 브라우저가 자동재생을 막아 실제로는 멈춰 있는 상태 (내부 상태일 뿐, 버튼 표시는 건드리지 않는다)
   var bgmWasPlaying = false;   // 백그라운드로 갈 때 재생 중이었는지 (복귀 시 재개용)
+  var bgmBroken = false;       // 음원 자체를 못 읽는 상태 — 안내는 한 번만, 설정은 유지
   try { bgmOn = localStorage.getItem(SOUND_KEY) !== 'off'; } catch (e) { bgmOn = true; }
 
   function bgmEl() { return $('bgm'); }
 
   function syncSoundUi() {
-    // 설정이 ON이어도 실제 재생이 막혔으면 OFF로 보여 준다 — 버튼과 실제 소리가 어긋나지 않게.
-    var audible = bgmOn && !bgmNeedsGesture;
+    // 버튼은 '사용자의 설정'만 보여 준다 — 자동재생이 잠깐 막혔다고 OFF로 꺾지 않는다.
+    // (첫 터치에서 자동으로 다시 재생되므로, 화면에는 ON이 그대로 남아 있어야 한다.)
+    var on = bgmOn;
     var btns = document.querySelectorAll('.sound-toggle');
     for (var i = 0; i < btns.length; i++) {
-      btns[i].textContent = audible ? '🔊 사운드 ON' : '🔇 사운드 OFF';
-      btns[i].setAttribute('aria-pressed', String(audible));
-      btns[i].classList.toggle('off', !audible);
-      btns[i].title = audible ? '배경음악 끄기' : '배경음악 켜기';
+      btns[i].textContent = on ? '🔊 사운드 ON' : '🔇 사운드 OFF';
+      btns[i].setAttribute('aria-pressed', String(on));
+      btns[i].classList.toggle('off', !on);
+      btns[i].title = on ? '배경음악 끄기' : '배경음악 켜기';
     }
   }
 
   function markBgmPlaying() {
-    if (bgmNeedsGesture) { bgmNeedsGesture = false; syncSoundUi(); }
+    bgmNeedsGesture = false;
+    dropBgmFirstGesture();
   }
 
   function bgmPlayFailed(err) {
     if (err && err.name === 'AbortError') return; // pause()가 play()를 끊은 정상 흐름
     if (err && (err.name === 'NotAllowedError' || /not allowed|user gesture|autoplay/i.test(String(err.message || '')))) {
-      // 사용자 탭이 아닌 자리에서 재생을 시도한 경우: 설정은 유지하고, 버튼을 눌러 다시 시도하게 한다.
+      // 사용자 터치가 아닌 자리에서 재생을 시도한 경우: 설정·버튼은 ON으로 두고,
+      // 문서 첫 포인터/키 입력 순간 다시 재생한다(wireBgmFirstGesture).
       bgmNeedsGesture = true;
-      syncSoundUi();
+      wireBgmFirstGesture();
       return;
     }
-    // 파일 누락·디코딩 오류 등 실제로 재생할 수 없는 상태 — 거짓 ON을 남기지 않는다.
-    if (bgmOn) {
-      bgmOn = false;
-      try { localStorage.setItem(SOUND_KEY, 'off'); } catch (e) {}
-    }
+    // 파일 누락·디코딩 오류 등 실제로 재생할 수 없는 상태 — 사용자의 설정은 건드리지 않고 안내만 한 번.
     pauseBgm();
-    syncSoundUi();
-    toast('배경음악을 재생하지 못해 사운드를 꺼두었어요.');
+    if (bgmBroken) return;
+    bgmBroken = true;
+    toast('배경음악을 재생하지 못했어요. 사운드 버튼을 한 번 누르면 다시 시도합니다.');
   }
 
   function playBgm() {
@@ -2571,16 +2573,47 @@
   function setBgm(on) {
     bgmOn = !!on;
     bgmNeedsGesture = false;
+    bgmBroken = false;
     try { localStorage.setItem(SOUND_KEY, bgmOn ? 'on' : 'off'); } catch (e) {}
-    if (bgmOn) playBgm(); else pauseBgm();
+    if (bgmOn) { wireBgmFirstGesture(); playBgm(); } else { dropBgmFirstGesture(); pauseBgm(); }
     syncSoundUi();
   }
 
   function toggleBgm(e) {
     if (e) { try { e.stopPropagation(); e.preventDefault(); } catch (err) {} }
-    // 자동재생이 막혀 OFF로 보이는 상태에서 누르면, 끄는 게 아니라 이 탭 안에서 다시 재생을 시도한다.
-    if (bgmOn && bgmNeedsGesture) { playBgm(); return; }
+    // 버튼은 사용자가 보는 그대로 동작한다 — ON이면 끄고, OFF면 켠다.
     setBgm(!bgmOn);
+  }
+
+  /* 문서 첫 포인터/터치/키 입력에서 자동재생 차단을 풀고 BGM을 켠다.
+     브라우저는 사용자 제스처가 있어야 play()를 허용하므로, 진입 시 재생이 막혀도
+     첫 터치 한 번이면 소리가 바로 나도록 문서 전체에 once 리스너를 건다. */
+  var BGM_GESTURES = ['pointerdown', 'mousedown', 'touchstart', 'keydown', 'click'];
+  var bgmFirstGestureWired = false;
+
+  function onBgmFirstGesture(e) {
+    var t = e && e.target;
+    // 사운드 토글 자체를 누른 경우는 사용자의 켜기/끄기 의도를 따른다(여기서 재생을 끼워 넣지 않는다).
+    if (t && t.closest && t.closest('.sound-toggle')) return;
+    if (!bgmOn) { dropBgmFirstGesture(); return; }
+    playBgm();
+  }
+
+  function wireBgmFirstGesture() {
+    if (bgmFirstGestureWired) return;
+    bgmFirstGestureWired = true;
+    for (var i = 0; i < BGM_GESTURES.length; i++) {
+      // 캡처 단계에서 잡아 오버레이·버튼 핸들러보다 먼저 재생을 시도한다.
+      document.addEventListener(BGM_GESTURES[i], onBgmFirstGesture, true);
+    }
+  }
+
+  function dropBgmFirstGesture() {
+    if (!bgmFirstGestureWired) return;
+    bgmFirstGestureWired = false;
+    for (var i = 0; i < BGM_GESTURES.length; i++) {
+      document.removeEventListener(BGM_GESTURES[i], onBgmFirstGesture, true);
+    }
   }
 
   function bindBgmPageLifecycle() {
@@ -2588,12 +2621,8 @@
     if (a) {
       a.addEventListener('playing', markBgmPlaying);
       a.addEventListener('error', function () {
-        if (!bgmOn) return;
-        bgmOn = false;
-        bgmNeedsGesture = false;
-        try { localStorage.setItem(SOUND_KEY, 'off'); } catch (e) {}
-        syncSoundUi();
-        toast('배경음악 파일을 불러오지 못해 사운드를 꺼두었어요.');
+        bgmBroken = false; // 사용자가 버튼으로 다시 시도할 수 있게 열어 둔다
+        bgmPlayFailed(null);
       });
     }
     document.addEventListener('visibilitychange', function () {
@@ -2604,7 +2633,7 @@
       } else {
         var again = bgmWasPlaying;
         bgmWasPlaying = false;
-        if (again && bgmOn && anyOverlayOpen()) playBgm();
+        if (again && bgmOn) playBgm();
       }
     });
     window.addEventListener('pagehide', function () {
@@ -2613,14 +2642,12 @@
       pauseBgm();
     });
     window.addEventListener('pageshow', function () {
-      if (bgmWasPlaying && bgmOn && anyOverlayOpen()) playBgm();
+      if (bgmWasPlaying && bgmOn) playBgm();
       bgmWasPlaying = false;
     });
-  }
-
-  function anyOverlayOpen() {
-    var s = $('shrineIntro'), p = $('storyOverlay');
-    return !!((s && !s.hidden) || (p && !p.hidden));
+    // 진입 즉시 재생을 시도하고, 막히면 첫 터치를 기다린다.
+    if (bgmOn) wireBgmFirstGesture();
+    playBgm();
   }
 
   /* ---------------- 스토리 프리뷰 스크롤 모션 ---------------- */
@@ -2746,7 +2773,6 @@
     var ov = $('storyOverlay');
     if (ov) ov.hidden = true;
     try { document.body.style.overflow = ''; } catch (e) {}
-    if (!anyOverlayOpen()) pauseBgm();
   }
 
   function openStory(skipIntro) {
@@ -3017,11 +3043,7 @@
     var shrineBtn = $('shrineOpenBtn');
     if (shrineBtn) shrineBtn.addEventListener('click', function () { playBgm(); openShrine(); });
     var shrineEnterBtn = $('shrineEnter');
-    if (shrineEnterBtn) shrineEnterBtn.addEventListener('click', function () { playBgm(); shrineEnter(); });
-    var shrineSkipBtn = $('shrineSkip');
-    if (shrineSkipBtn) shrineSkipBtn.addEventListener('click', function () { shrineGo('saju'); });
-    var shrineSkip2 = $('shrineSkip2');
-    if (shrineSkip2) shrineSkip2.addEventListener('click', function () { shrineGo('saju'); });
+    if (shrineEnterBtn) shrineEnterBtn.addEventListener('click', shrineEnter);
     var shrineSound = $('shrineSound');
     if (shrineSound) shrineSound.addEventListener('click', toggleBgm);
     var tarotBtn = $('tarotDrawBtn');
@@ -3029,6 +3051,8 @@
 
     var storySound = $('storySound');
     if (storySound) storySound.addEventListener('click', toggleBgm);
+    var headerSound = $('soundBtn');
+    if (headerSound) headerSound.addEventListener('click', toggleBgm);
     bindBgmPageLifecycle();
     syncSoundUi();
 
@@ -3191,11 +3215,12 @@
     if (yn) yn.textContent = new Date().getFullYear();
     if (location.search) fromQuery();
     else routeFromHash();
-    // 딥링크로 들어온 경우가 아니면 매 방문마다 신당 오프닝으로 시작 (단, 테스트용 SHRINE_KEY='1' 세팅은 존중)
-    if (!location.search) {
-      var seen = null;
-      try { seen = sessionStorage.getItem(SHRINE_KEY) || localStorage.getItem(SHRINE_KEY); } catch (e) { seen = null; }
-      if (!seen) setTimeout(openShrine, 600);
+    // 진입 화면: 기본은 신당 인서트(1컷)가 바로 뜨고 만세력 입력 폼은 숨김.
+    // 딥링크·#saju/#result·이미 계산된 결과가 있으면 인서트 없이 폼·결과를 그대로 보여 준다.
+    if (skipShrineInsert()) {
+      revealCalc(false);
+    } else {
+      openShrine();
     }
     // 계산기 정상 동작 확인용 지표 (개발자 도구)
     window.__yw = { state: state, version: '1.4.0', contextKey: CTX_KEY, openStory: openStory, openThemePreview: openThemePreview, applyStoryFocus: applyStoryFocus, chapterTeaserText: chapterTeaserText, clipTeaser: clipTeaser, birthInfo: birthInfo, resultCardData: resultCardData, drawResultCard: drawResultCard, saveResultImage: saveResultImage };

@@ -78,23 +78,39 @@ function change(win, el, value) { el.value = value; el.dispatchEvent(new win.Eve
       playing = true; return Promise.resolve();
     };
     a.pause = function () { window.__pauseCalls = (window.__pauseCalls || 0) + 1; playing = false; };
+    // 진입 직후 버튼은 기본 ON
+    ok('진입 시 사운드 버튼 기본 ON', d.getElementById('shrineSound').getAttribute('aria-pressed') === 'true' &&
+      d.getElementById('shrineSound').textContent.indexOf('ON') >= 0, d.getElementById('shrineSound').textContent);
+    ok('헤더 사운드 버튼도 ON 동기화', d.getElementById('soundBtn').getAttribute('aria-pressed') === 'true');
+    // 자동재생 차단 → 버튼을 OFF로 꺾지 않고 ON 유지
     click(window, d.getElementById('shrineOpenBtn'));
     await wait(80);
-    ok('자동재생 차단 시 사운드 버튼 OFF로 동기화', d.getElementById('shrineSound').getAttribute('aria-pressed') === 'false' &&
-      d.getElementById('shrineSound').textContent.indexOf('OFF') >= 0, d.getElementById('shrineSound').textContent);
-    ok('자동재생 차단 시 저장 설정은 유지', d.getElementById('shrineSound').getAttribute('aria-pressed') === 'false');
-    window.__rejectPlay = false;
-    click(window, d.getElementById('shrineSound'));
-    await wait(80);
-    ok('OFF 버튼을 누르면 재생 재시도 후 ON', d.getElementById('shrineSound').getAttribute('aria-pressed') === 'true' &&
+    ok('자동재생 차단 시 사운드 버튼 ON 유지', d.getElementById('shrineSound').getAttribute('aria-pressed') === 'true' &&
       d.getElementById('shrineSound').textContent.indexOf('ON') >= 0, d.getElementById('shrineSound').textContent);
+    ok('자동재생 차단 시 저장 설정도 유지(off 아님)', window.localStorage.getItem('gumiya_sound_v1') !== 'off',
+      String(window.localStorage.getItem('gumiya_sound_v1')));
+    // 첫 터치에서 자동으로 재생을 다시 시도한다(차단 해제 후)
+    window.__rejectPlay = false;
+    const plays0 = window.__playCalls || 0;
+    d.body.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true }));
+    await wait(60);
+    ok('첫 포인터 입력에 BGM 재생 시도', (window.__playCalls || 0) === plays0 + 1 && playing === true,
+      String(window.__playCalls));
+
     click(window, d.getElementById('shrineSound'));
     ok('사운드 끄기 → OFF·저장 off', d.getElementById('shrineSound').getAttribute('aria-pressed') === 'false' &&
       window.localStorage.getItem('gumiya_sound_v1') === 'off');
+    ok('끄면 헤더 버튼도 OFF', d.getElementById('soundBtn').getAttribute('aria-pressed') === 'false' &&
+      d.getElementById('soundBtn').textContent.indexOf('OFF') >= 0);
     click(window, d.getElementById('shrineSound'));
     await wait(50);
     ok('사운드 켜기 → ON·저장 on', d.getElementById('shrineSound').getAttribute('aria-pressed') === 'true' &&
       window.localStorage.getItem('gumiya_sound_v1') === 'on');
+
+    // 인서트를 닫아도 BGM은 이어진다
+    click(window, d.getElementById('shrineEnter'));
+    await wait(60);
+    ok('인서트 닫고 입력 폼이 떠도 BGM 유지', playing === true && window.__bgmPlayed === true);
 
     // 백그라운드 전환 시 정지, 복귀 시 재개
     playing = true;
@@ -108,10 +124,11 @@ function change(win, el, value) { el.value = value; el.dispatchEvent(new win.Eve
     await wait(50);
     ok('visibilitychange(visible) 시 BGM 재개', (window.__playCalls || 0) === pl0 + 1 && d.getElementById('shrineSound').getAttribute('aria-pressed') === 'true');
 
-    // 오디오 파일 오류 → 거짓 ON 남기지 않고 OFF + 안내
+    // 오디오 파일 오류 → 사용자 설정은 끊지 않고 안내만
+    window.localStorage.setItem('gumiya_sound_v1', 'on');
     a.dispatchEvent(new window.Event('error'));
-    ok('오디오 오류 시 OFF + 안내 문구', d.getElementById('shrineSound').getAttribute('aria-pressed') === 'false' &&
-      window.localStorage.getItem('gumiya_sound_v1') === 'off' && d.getElementById('toast').textContent.indexOf('배경음악') >= 0,
+    ok('오디오 오류 시 설정 유지 + 안내 문구', d.getElementById('shrineSound').getAttribute('aria-pressed') === 'true' &&
+      window.localStorage.getItem('gumiya_sound_v1') === 'on' && d.getElementById('toast').textContent.indexOf('배경음악') >= 0,
       d.getElementById('toast').textContent);
     dom.window.close();
   }
@@ -132,19 +149,19 @@ function change(win, el, value) { el.value = value; el.dispatchEvent(new win.Eve
   };
   ok('초기 로드 오류 0', errors.filter((x) => x.indexOf('index.html') >= 0).length === 0, errors.join(' | '));
 
-  // 2-1. 신당 입장 → 2컷 → 닫기
-  click(window, d.getElementById('shrineOpenBtn'));
-  await wait(40);
-  ok('신당 입장 버튼 → 오프닝 열림', d.getElementById('shrineIntro').hidden === false);
+  // 2-1. 첫 화면 인서트 → '내 사주 보기' → 만세력 입력 폼
+  ok('진입 즉시 인서트가 열려 있음', d.getElementById('shrineIntro').hidden === false);
+  ok('인서트 CTA = 내 사주 보기', d.getElementById('shrineEnter').textContent.trim() === '내 사주 보기',
+    d.getElementById('shrineEnter').textContent);
+  ok('2컷 선택지·스킵 버튼 삭제', !d.getElementById('shrineChoice') &&
+    !d.querySelector('#shrineIntro .sc-btn') && d.querySelectorAll('.shrine-skip').length === 0);
+  ok('입력 폼은 처음엔 숨김', d.getElementById('saju').hidden === true);
   click(window, d.getElementById('shrineEnter'));
-  ok('신당 입장 → 첫 번째 문', d.getElementById('shrineChoice').hidden === false && d.getElementById('shrineStep').textContent === '첫 번째 문');
-  const lookBtn = d.querySelector('#shrineBtns [data-shrine="look"]');
-  ok('신당 선택지 렌더', !!lookBtn);
-  if (lookBtn) click(window, lookBtn);
-  ok('둘러보기 → 두 번째 문', d.getElementById('shrineStep').textContent === '두 번째 문');
-  const goSaju = d.querySelector('#shrineBtns [data-shrine="saju"]');
-  if (goSaju) click(window, goSaju);
-  ok('신당에서 사주판 펼치기 → 오프닝 닫힘', d.getElementById('shrineIntro').hidden === true);
+  await wait(40);
+  ok('내 사주 보기 → 오프닝 닫힘', d.getElementById('shrineIntro').hidden === true);
+  ok('내 사주 보기 → 입력 폼 표시', d.getElementById('saju').hidden === false &&
+    d.getElementById('saju').classList.contains('calc-in'));
+  ok('내 사주 보기 → BGM 재생', window.__bgmPlayed === true);
 
   // 2-2. 폼 입력 + 음력/윤달 전환 + MBTI/혈액형
   change(window, d.getElementById('birthDate'), '1993-10-22');
