@@ -1,0 +1,4 @@
+# Google Search Console 소유권 확인 파일
+# Cloudflare Pages는 .html 요청을 확장자 없는 URL로 308 리다이렉트하므로,
+# 확인 파일은 .html 주소 그대로 200으로 서빙되도록 확장자 없는 경로를 리라이트한다.
+/google1ba87ce90f2d351a.html /google1ba87ce90f2d351a 200
