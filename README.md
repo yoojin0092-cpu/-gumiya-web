@@ -394,7 +394,7 @@ window.GUMIYA_ANALYTICS_CONFIG = window.GUMIYA_ANALYTICS_CONFIG || {
 | Cloudflare Pages | Settings → Environment variables → `GEMINI_API_KEY` (Secret) | `functions/api/interpret.js` → `/api/interpret` |
 | Vercel | Project → Settings → Environment Variables | `api/interpret.js` → `/api/interpret` |
 
-- 모델: 기본 `gemini-2.5-flash` (`GEMINI_MODEL` 로 변경 가능, `thinkingBudget: 0` 으로 지연 최소화)
+- 모델: 기본 `gemini-3.5-flash-lite` (`GEMINI_MODEL` 로 변경 가능). 이 모델은 생각 수준 기본값이 `MINIMAL` 이라 지연이 최소화되고, `thinkingBudget: 0` 은 400 오류로 거절되므로 보내지 않습니다.
 - `mode`: `reading`(결제 후 심층 해설) · `answer`(1:1 질문 답변) · `teaser`(유료 테마 미결제 Q&A 맛보기 — 서버에서 160자·3문장 이내로 절단)
 - 무료 등급은 분당 요청 수 제한이 있습니다. 초과하면 429 → 클라이언트는 계산 엔진 답변으로 자동 대체.
 - 키가 없으면 `503 no_key` → 역시 조용히 대체. **오류 배너는 뜨지 않습니다.**

@@ -10,7 +10,9 @@
  *  · GEMINI_API_KEY 가 없으면 503 no_key — 클라이언트는 조용히 계산 엔진 답변으로 되돌아간다.
  *  · api/interpret.js (Vercel)와 같은 규칙을 유지한다.
  */
-const MODEL_DEFAULT = 'gemini-2.5-flash';
+// gemini-3.5-flash-lite 는 생각 수준(thinkingLevel) 기본값이 MINIMAL 이다.
+// (thinkingBudget: 0 은 이 모델이 400 INVALID_ARGUMENT 로 거절하므로 보내지 않는다.)
+const MODEL_DEFAULT = 'gemini-3.5-flash-lite';
 const MAX_QUESTION = 300;
 const MAX_HISTORY = 4;
 const RATE_WINDOW_MS = 60000;
@@ -355,8 +357,7 @@ async function callGemini(apiKey, model, payload) {
       generationConfig: {
         temperature: 1.0,
         topP: 0.95,
-        maxOutputTokens: 1600,
-        thinkingConfig: { thinkingBudget: 0 }
+        maxOutputTokens: 1600
       }
     })
   });

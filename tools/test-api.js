@@ -128,7 +128,7 @@ function geminiOk(text) {
 
   /* ---------- 2. 정상 호출 (Vercel) ---------- */
   process.env.GEMINI_API_KEY = 'test-key';
-  process.env.GEMINI_MODEL = 'gemini-2.5-flash';
+  delete process.env.GEMINI_MODEL;
   stubFetch(() => geminiOk());
   {
     const res = mockRes();
@@ -136,12 +136,12 @@ function geminiOk(text) {
     const body = JSON.parse(res.body);
     ok('Vercel: 200 ok', res.statusCode === 200 && body.ok === true, res.body.slice(0, 120));
     ok('Vercel: 코드펜스 제거', body.text && body.text.indexOf('```') < 0 && body.text.indexOf('일간 병화') >= 0, body.text);
-    ok('Vercel: 모델 표기', body.model === 'gemini-2.5-flash', body.model);
+    ok('Vercel: 모델 표기', body.model === 'gemini-3.5-flash-lite', body.model);
 
     const sent = JSON.parse(calls[0].opts.body);
-    ok('Gemini 엔드포인트', calls[0].url.indexOf('models/gemini-2.5-flash:generateContent') >= 0, calls[0].url);
+    ok('Gemini 엔드포인트', calls[0].url.indexOf('models/gemini-3.5-flash-lite:generateContent') >= 0, calls[0].url);
     ok('API 키는 헤더로', calls[0].opts.headers['x-goog-api-key'] === 'test-key');
-    ok('thinkingBudget 0', sent.generationConfig.thinkingConfig.thinkingBudget === 0);
+    ok('thinkingBudget 미전송 (3.5-flash-lite 400 방지)', sent.generationConfig.thinkingConfig === undefined && JSON.stringify(sent).indexOf('thinkingBudget') < 0, JSON.stringify(sent.generationConfig));
     ok('시스템 프롬프트에 재계산 금지', sent.systemInstruction.parts[0].text.indexOf('절대 사주를 다시 계산하지 말고') >= 0);
     const prompt = sent.contents[0].parts[0].text;
     ok('프롬프트에 여덟 글자', prompt.indexOf('계유') >= 0 && prompt.indexOf('병자') >= 0);
@@ -190,7 +190,7 @@ function geminiOk(text) {
     ok('Cloudflare: 200 ok', r.status === 200 && body.ok === true, JSON.stringify(body));
     const sent = JSON.parse(calls[0].opts.body);
     ok('Cloudflare: 같은 프롬프트 규칙', sent.systemInstruction.parts[0].text.indexOf('절대 사주를 다시 계산하지 말고') >= 0);
-    ok('Cloudflare: 같은 모델', calls[0].url.indexOf('gemini-2.5-flash') >= 0);
+    ok('Cloudflare: 같은 모델', calls[0].url.indexOf('gemini-3.5-flash-lite') >= 0, calls[0].url);
   }
   {
     stubFetch(() => geminiOk('일간 병화 기준으로 답합니다.'));
