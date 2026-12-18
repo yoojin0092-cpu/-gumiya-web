@@ -1860,17 +1860,18 @@ body.pay-open { overflow: hidden; }
 .shrine-card {
   position: relative;
   z-index: 2;
-  align-self: stretch;
-  height: auto;
-  width: auto;
+  width: min(100%, 500px);
   aspect-ratio: 9 / 16;
-  max-width: 100%;
   max-height: 100%;
   border-radius: 24px;
   overflow: hidden;
   background: #050407;
   border: 1px solid rgba(255, 46, 99, 0.18);
   box-shadow: 0 30px 78px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+/* 가로가 9:16보다 넓은 화면(데스크톱·태블릿)은 높이를 기준으로 카드를 세워 비율을 그대로 지킨다 */
+@media (min-aspect-ratio: 9 / 16) {
+  .shrine-card { width: auto; height: 100%; max-width: 100%; }
 }
 /* 영상 아래쪽에 글자가 얹히므로 어두운 스크림을 깐다 */
 .shrine-card::after {
