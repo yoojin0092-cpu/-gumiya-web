@@ -1227,7 +1227,7 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     ok('캔버스 결과 카드 1080×1350 그리기', okDraw === true && canvas.width === 1080 && canvas.height === 1350, String(canvas.width) + 'x' + String(canvas.height));
     const allText = calls.join('\n');
     ok('결과 카드에 일주·오행·MBTI·한 줄·워터마크', allText.indexOf('병자') >= 0 && allText.indexOf('오행') >= 0 && allText.indexOf('MBTI') >= 0 &&
-      allText.indexOf('gumiya.kr') >= 0 && calls.some((t) => t.length > 6 && data.oneLine.indexOf(t.replace(/…$/, '')) === 0), allText.slice(0, 200));
+      allText.indexOf('gumiya-web.pages.dev') >= 0 && calls.some((t) => t.length > 6 && data.oneLine.indexOf(t.replace(/…$/, '')) === 0), allText.slice(0, 200));
     dd.getElementById('saveImageBtn').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
     await wait(80);
     ok('결과 카드 저장 → gumiya-result.png 다운로드', dataUrlCalled && clicked.some((c) => c.download === 'gumiya-result.png' && c.href.indexOf('data:image/png') === 0), JSON.stringify(clicked));
@@ -1252,9 +1252,14 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     'columns/08-daewoon-10year-timing.html', 'columns/09-gunghap-real-check.html',
     'columns/10-samjae-and-aekmagi.html', 'columns/11-yajasim-jojasi-time.html',
     'columns/12-career-job-change-saju.html', 'columns/13-shinsal-baekho-goegang.html',
-    'columns/14-marriage-timing-spouse.html', 'columns/15-tae-ilju-lucky-habits.html'];
+    'columns/14-marriage-timing-spouse.html', 'columns/15-tae-ilju-lucky-habits.html',
+    'columns/16-2027-samjae-zodiac.html', 'columns/17-2027-new-year-fortune.html',
+    'columns/18-saju-mbti-compatibility.html', 'columns/19-birth-time-unknown-saju.html',
+    'columns/20-lunar-leap-month-saju.html', 'columns/21-reunion-love-saju.html',
+    'columns/22-wealth-money-saju.html', 'columns/23-true-solar-time-korea.html',
+    'columns/24-yongshen-ohaeng-balance.html', 'columns/25-manseryeok-reading-guide.html'];
   const allFiles = pages.filter(p => fs.existsSync(path.join(ROOT, p)));
-  ok('19개 페이지 모두 존재', allFiles.length === pages.length);
+  ok('29개 페이지 모두 존재', allFiles.length === pages.length);
 
   const missingRefs = [];
   for (const p of allFiles) {

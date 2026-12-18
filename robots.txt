@@ -10,4 +10,4 @@ Allow: /
 User-agent: AdsBot-Google
 Allow: /
 
-Sitemap: https://gumiya.kr/sitemap.xml
+Sitemap: https://gumiya-web.pages.dev/sitemap.xml

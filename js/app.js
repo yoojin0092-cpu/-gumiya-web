@@ -11,7 +11,7 @@
 
   var M = window.Manseryeok;
   var C = window.GumiyaContent;
-  var SITE = 'https://gumiya.kr';
+  var SITE = 'https://gumiya-web.pages.dev';
   /** 공유·복사에 쓰는 대표 주소 — 배포 도메인 고정. 생년월일 딥링크(?d=) 파라미터는 절대 붙이지 않는다. */
   var SHARE_URL = 'https://gumiya-web.pages.dev';
   var SHARE_SITE_LINE = '구미호가 읽어주는 사주, 구미야 — 생년월일만 넣으면 여덟 글자와 오늘의 기운까지 무료로 봐 줍니다.';
@@ -1930,7 +1930,7 @@
       '<b>' + (f && f.score != null ? f.score + '점' : '-') + '</b>' +
       (f && f.score != null ? '<span>' + esc(f.color) + ' · ' + esc(f.number) + ' · ' + esc(f.dir) + '</span>' : '') +
       '</div>' +
-      '<p class="sc-foot">gumiya.kr</p>' +
+      '<p class="sc-foot">gumiya-web.pages.dev</p>' +
       '<div class="sc-actions">' +
       '<button type="button" class="sc-copy" id="copyCardBtn">요약 문장 복사</button>' +
       '<button type="button" class="sc-copy sc-save-img" id="saveImageBtn">결과 카드 이미지 저장</button>' +
@@ -2480,7 +2480,7 @@
     // 푸터 (워터마크)
     ctx.fillStyle = '#e5b869';
     ctx.font = '900 34px "Noto Sans KR", sans-serif';
-    ctx.fillText('gumiya.kr', 76, 1290);
+    ctx.fillText('gumiya-web.pages.dev', 76, 1290);
     ctx.fillStyle = '#8e8e98';
     ctx.font = '600 24px "Noto Sans KR", sans-serif';
     ctx.textAlign = 'right';

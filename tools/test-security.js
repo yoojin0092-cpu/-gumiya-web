@@ -147,7 +147,7 @@ allPages.forEach((p) => {
   if (tags.length > 1) dupTag.push(p);
   if (s.indexOf('<script src="' + want + '"></script>') < 0) badPath.push(p);
 });
-ok('19개 HTML 페이지 모두 analytics.js 포함', allPages.length === 19 && missingTag.length === 0, missingTag.join(', '));
+ok('29개 HTML 페이지 모두 analytics.js 포함', allPages.length === 29 && missingTag.length === 0, missingTag.join(', '));
 ok('analytics.js 상대경로 정확(' + allPages.length + '페이지)', badPath.length === 0, badPath.join(', '));
 ok('페이지당 analytics.js 1회만', dupTag.length === 0, dupTag.join(', '));
 ok('analytics.js 가 본문 마지막(</body> 직전)에 로드', allPages.every((p) => {
@@ -206,6 +206,60 @@ ok('style.css 쿠키 동의 배너·준비 중 안내 스타일', /\.cookie-cons
   /\.prelaunch-bar\s*\{/.test(css) && /\.price-badge\.prelaunch\s*\{/.test(css));
 ok('README 에 무료 공개 모드·동의 배너 문서화', /preLaunchFreeMode/.test(readme) && /launch-config\.js/.test(readme) &&
   /gumiya_cookie_consent/.test(readme));
+
+// 2026-12-18 SEO 보강: 구조화 데이터(JSON-LD)·canonical·sitemap 호스트 단일화
+const CANON_ORIGIN = 'https://gumiya-web.pages.dev';
+const columnFiles = fs.readdirSync(path.join(ROOT, 'columns')).filter((f) => /\.html$/.test(f)).sort();
+const ldBad = [], crumbBad = [], canonBad = [], ldHeadlineBad = [];
+columnFiles.forEach((f) => {
+  const p = 'columns/' + f;
+  const s = read(p);
+  const blocks = [...s.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+  let obj = null;
+  try { obj = blocks.length === 1 ? JSON.parse(blocks[0][1]) : null; } catch (e) { obj = null; }
+  if (!obj) { ldBad.push(p); return; }
+  const graph = obj['@graph'] || [obj];
+  const art = graph.find((x) => x['@type'] === 'Article' || x['@type'] === 'BlogPosting');
+  const crumb = graph.find((x) => x['@type'] === 'BreadcrumbList');
+  if (!art) ldBad.push(p);
+  if (!crumb) crumbBad.push(p);
+  const canonical = (s.match(/rel="canonical" href="([^"]+)"/) || [])[1] || '';
+  const h1 = ((s.match(/<h1>([\s\S]*?)<\/h1>/) || [])[1] || '').replace(/&amp;/g, '&').trim();
+  if (art && (art.mainEntityOfPage || {})['@id'] !== canonical) ldHeadlineBad.push(p + ' (url)');
+  if (art && h1 && art.headline !== h1) ldHeadlineBad.push(p + ' (headline)');
+  if (crumb) {
+    const items = crumb.itemListElement || [];
+    const last = items[items.length - 1] || {};
+    if (items.length < 3 || last.item !== canonical || last.position !== items.length) crumbBad.push(p);
+  }
+});
+ok('25개 칼럼 모두 Article(또는 BlogPosting) JSON-LD 1개', columnFiles.length === 25 && ldBad.length === 0, columnFiles.length + ' / ' + ldBad.join(', '));
+ok('25개 칼럼 모두 BreadcrumbList 3단·canonical 일치', crumbBad.length === 0, crumbBad.join(', '));
+ok('Article headline·URL 이 실제 페이지와 일치', ldHeadlineBad.length === 0, ldHeadlineBad.join(', '));
+allPages.forEach((p) => {
+  const canonical = (read(p).match(/rel="canonical" href="([^"]+)"/) || [])[1] || '';
+  if (!canonical.startsWith(CANON_ORIGIN + '/')) canonBad.push(p);
+});
+ok('모든 페이지 canonical 호스트 = ' + CANON_ORIGIN, canonBad.length === 0, canonBad.join(', '));
+const sitemap = read('sitemap.xml'), robots = read('robots.txt');
+const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+ok('sitemap URL 29개·전부 같은 호스트', locs.length === 29 && locs.every((u) => u.startsWith(CANON_ORIGIN + '/')),
+  locs.length + ' / ' + locs.filter((u) => !u.startsWith(CANON_ORIGIN + '/')).slice(0, 3).join(','));
+ok('sitemap 에 신규 10편 모두 포함·중복 없음', columnFiles.every((f) => locs.some((u) => u.endsWith('/columns/' + f))) &&
+  new Set(locs).size === locs.length, String(new Set(locs).size));
+ok('robots.txt Sitemap = ' + CANON_ORIGIN + '/sitemap.xml', robots.indexOf('Sitemap: ' + CANON_ORIGIN + '/sitemap.xml') >= 0);
+const faq = (() => {
+  const s = read('index.html');
+  const blocks = [...s.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
+  try {
+    const g = JSON.parse(blocks[0][1])['@graph'] || [];
+    return g.find((x) => x['@type'] === 'FAQPage');
+  } catch (e) { return null; }
+})();
+ok('index.html FAQPage 질문 5개·실제 기능 기반', !!faq && faq.mainEntity.length === 5 &&
+  faq.mainEntity.every((q) => q['@type'] === 'Question' && q.acceptedAnswer && q.acceptedAnswer.text.length > 40),
+  faq ? String(faq.mainEntity.length) : 'none');
+ok('index.html WebApplication 스키마 유지', read('index.html').indexOf('"@type": "WebApplication"') >= 0);
 
 console.log('');
 if (fails.length) { console.log('실패:'); fails.forEach((f) => console.log('  ✗ ' + f)); }

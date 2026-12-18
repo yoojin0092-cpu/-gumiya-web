@@ -1,115 +1,175 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://gumiya.kr/</loc>
-    <lastmod>2026-12-16</lastmod>
+    <loc>https://gumiya-web.pages.dev/</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://gumiya.kr/columns.html</loc>
+    <loc>https://gumiya-web.pages.dev/columns.html</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://gumiya-web.pages.dev/columns/ilju-basics.html</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://gumiya-web.pages.dev/columns/dohwa-hongyeom.html</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://gumiya-web.pages.dev/columns/wealth-reading.html</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://gumiya-web.pages.dev/columns/2027-jeongmi.html</loc>
     <lastmod>2026-12-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://gumiya.kr/columns/ilju-basics.html</loc>
-    <lastmod>2026-12-16</lastmod>
-    <changefreq>yearly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://gumiya.kr/columns/dohwa-hongyeom.html</loc>
-    <lastmod>2026-12-16</lastmod>
-    <changefreq>yearly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://gumiya.kr/columns/wealth-reading.html</loc>
-    <lastmod>2026-12-16</lastmod>
-    <changefreq>yearly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://gumiya.kr/columns/2027-jeongmi.html</loc>
-    <lastmod>2026-12-16</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://gumiya.kr/columns/gumiho-occult-saju.html</loc>
+    <loc>https://gumiya-web.pages.dev/columns/gumiho-occult-saju.html</loc>
     <lastmod>2026-12-16</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://gumiya.kr/columns/06-myeongri-ohaeng-balance.html</loc>
+    <loc>https://gumiya-web.pages.dev/columns/06-myeongri-ohaeng-balance.html</loc>
     <lastmod>2026-12-16</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://gumiya.kr/columns/07-sipseong-ten-gods-guide.html</loc>
+    <loc>https://gumiya-web.pages.dev/columns/07-sipseong-ten-gods-guide.html</loc>
     <lastmod>2026-12-16</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://gumiya.kr/columns/08-daewoon-10year-timing.html</loc>
+    <loc>https://gumiya-web.pages.dev/columns/08-daewoon-10year-timing.html</loc>
     <lastmod>2026-12-16</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://gumiya.kr/columns/09-gunghap-real-check.html</loc>
+    <loc>https://gumiya-web.pages.dev/columns/09-gunghap-real-check.html</loc>
     <lastmod>2026-12-16</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://gumiya.kr/columns/10-samjae-and-aekmagi.html</loc>
+    <loc>https://gumiya-web.pages.dev/columns/10-samjae-and-aekmagi.html</loc>
     <lastmod>2026-12-16</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://gumiya.kr/columns/11-yajasim-jojasi-time.html</loc>
+    <loc>https://gumiya-web.pages.dev/columns/11-yajasim-jojasi-time.html</loc>
     <lastmod>2026-12-16</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://gumiya.kr/columns/12-career-job-change-saju.html</loc>
+    <loc>https://gumiya-web.pages.dev/columns/12-career-job-change-saju.html</loc>
     <lastmod>2026-12-16</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://gumiya.kr/columns/13-shinsal-baekho-goegang.html</loc>
+    <loc>https://gumiya-web.pages.dev/columns/13-shinsal-baekho-goegang.html</loc>
     <lastmod>2026-12-16</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://gumiya.kr/columns/14-marriage-timing-spouse.html</loc>
+    <loc>https://gumiya-web.pages.dev/columns/14-marriage-timing-spouse.html</loc>
     <lastmod>2026-12-16</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://gumiya.kr/columns/15-tae-ilju-lucky-habits.html</loc>
+    <loc>https://gumiya-web.pages.dev/columns/15-tae-ilju-lucky-habits.html</loc>
     <lastmod>2026-12-16</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://gumiya.kr/privacy.html</loc>
+    <loc>https://gumiya-web.pages.dev/columns/16-2027-samjae-zodiac.html</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://gumiya-web.pages.dev/columns/17-2027-new-year-fortune.html</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://gumiya-web.pages.dev/columns/18-saju-mbti-compatibility.html</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://gumiya-web.pages.dev/columns/19-birth-time-unknown-saju.html</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://gumiya-web.pages.dev/columns/20-lunar-leap-month-saju.html</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://gumiya-web.pages.dev/columns/21-reunion-love-saju.html</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://gumiya-web.pages.dev/columns/22-wealth-money-saju.html</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://gumiya-web.pages.dev/columns/23-true-solar-time-korea.html</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://gumiya-web.pages.dev/columns/24-yongshen-ohaeng-balance.html</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://gumiya-web.pages.dev/columns/25-manseryeok-reading-guide.html</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://gumiya-web.pages.dev/privacy.html</loc>
     <lastmod>2026-12-16</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://gumiya.kr/terms.html</loc>
+    <loc>https://gumiya-web.pages.dev/terms.html</loc>
     <lastmod>2026-12-16</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>

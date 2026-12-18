@@ -453,9 +453,11 @@ window.GUMIYA_ANALYTICS_CONFIG = window.GUMIYA_ANALYTICS_CONFIG || {
 
 ## 8. 배포 전에 반드시 바꿀 것
 
-1. **도메인** — 모든 파일이 `https://gumiya.kr` 기준입니다.
+1. **도메인** — 모든 파일이 현재 배포 호스트인 `https://gumiya-web.pages.dev` 기준입니다(2026-12-18 통일).
+   canonical·`og:url`·JSON-LD URL·`sitemap.xml`·`robots.txt` 가 모두 같은 호스트를 가리켜야 검색엔진이 색인합니다.
+   `gumiya.kr` 을 구매해 연결하면 아래처럼 한 번에 치환하고, `js/app.js` 의 `SITE`·`SHARE_URL`, 결과 카드 워터마크도 함께 바꾸세요.
    ```bash
-   grep -rl "gumiya.kr" . | xargs sed -i 's|https://gumiya.kr|https://실제도메인|g'
+   grep -rl "gumiya-web.pages.dev" . | xargs sed -i 's|https://gumiya-web.pages.dev|https://gumiya.kr|g'
    ```
 2. **AdSense** — `ca-pub-XXXXXXXXXXXXXXXX` 교체, 주석 해제, `ads.txt` 추가.
 2-b. **GA4 측정 ID** — `js/analytics.js` 의 `measurementId` 에 `G-QRGS64DT8Y` 가 들어 있습니다(바꿀 때는 `G-XXXXXXXXXX` 형식). 쿠키 동의 배너는 첫 방문에 자동으로 뜨고, 동의 전에는 통계 스크립트를 불러오지 않습니다(5-b항).
