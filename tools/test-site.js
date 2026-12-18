@@ -94,6 +94,71 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
   ok('오늘의 기운 배지', /^[가-힣]{2}$/.test(d.getElementById('energyBadge').textContent), d.getElementById('energyBadge').textContent);
   ok('오늘의 기운 문구', d.getElementById('energyText').textContent.length > 8, d.getElementById('energyText').textContent);
 
+  /* ---------- 1-b. 생년월일·시간 기본값 비움 + 빈 값 안내·포커스 ---------- */
+  {
+    const htmlSrc = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    ok('#birthDate 기본값 2003-05-18 제거', htmlSrc.indexOf('value="2003-05-18"') < 0 && htmlSrc.indexOf('value="09:30"') < 0);
+
+    const domV = loadPage('index.html', '#saju');
+    const vw = domV.window, vd = vw.document;
+    await wait(500);
+    const bdEl = vd.getElementById('birthDate'), btEl = vd.getElementById('birthTime');
+    ok('#birthDate 초기값 빈칸', bdEl.value === '' && (bdEl.getAttribute('value') || '') === '', bdEl.value + ' / ' + bdEl.getAttribute('value'));
+    ok('#birthTime 초기값 빈칸', btEl.value === '' && (btEl.getAttribute('value') || '') === '', btEl.value + ' / ' + btEl.getAttribute('value'));
+    ok('시간 모름 체크박스 기본 해제', vd.getElementById('timeUnknown').checked === false);
+    ok('생년월일·시간 빈칸 안내 문구 유지', !!bdEl.getAttribute('placeholder') &&
+      !!vd.getElementById('birthDateHint') && vd.getElementById('birthDateHint').textContent.trim().length > 0 &&
+      !!vd.getElementById('birthTimeHint') && vd.getElementById('birthTimeHint').textContent.indexOf('시간 모름') >= 0);
+
+    const submitV = () => vd.getElementById('sajuForm').dispatchEvent(new vw.Event('submit', { bubbles: true, cancelable: true }));
+
+    // 빈 생년월일로 계산 → 안내 + #birthDate 포커스, 결과 화면 아님
+    submitV();
+    await wait(50);
+    const err1 = vd.getElementById('formError');
+    ok('빈 생년월일 제출 → 안내 메시지', !!err1 && err1.classList.contains('show') && err1.textContent.indexOf('생년월일을 입력해 주세요') >= 0,
+      err1 && err1.textContent);
+    ok('빈 생년월일 제출 → 토스트 안내', vd.getElementById('toast').textContent.indexOf('생년월일을 입력해 주세요') >= 0,
+      vd.getElementById('toast').textContent);
+    ok('빈 생년월일 제출 → #birthDate 포커스', vd.activeElement === bdEl, vd.activeElement && (vd.activeElement.id || vd.activeElement.tagName));
+    ok('빈 생년월일 제출 → #birthDate 오류 표시', bdEl.getAttribute('aria-invalid') === 'true');
+    ok('빈 생년월일 제출 → 결과 화면 아님·계산 안 됨', !vd.getElementById('view-result').classList.contains('active') && !vw.__yw.state.saju);
+    ok('빈 생년월일 제출 → 스크립트 오류 없음', errors.filter((x) => x.indexOf('index.html') >= 0).length === 0, errors.join(' | '));
+
+    // 날짜만 넣고 시각 비움(시간 모름 해제) → 시각 입력/시간 모름 안내 + #birthTime 포커스
+    bdEl.value = '1993-10-22';
+    bdEl.dispatchEvent(new vw.Event('change', { bubbles: true }));
+    submitV();
+    await wait(50);
+    const err2 = vd.getElementById('formError');
+    ok('빈 시각 제출 → 안내 메시지', !!err2 && err2.classList.contains('show') &&
+      err2.textContent.indexOf('태어난 시각을 입력하거나') >= 0 && err2.textContent.indexOf('시간 모름') >= 0, err2 && err2.textContent);
+    ok('빈 시각 제출 → #birthTime 포커스', vd.activeElement === btEl, vd.activeElement && (vd.activeElement.id || vd.activeElement.tagName));
+    ok('빈 시각 제출 → #birthTime 오류 표시', btEl.getAttribute('aria-invalid') === 'true');
+    ok('빈 시각 제출 → 결과 화면 아님', !vd.getElementById('view-result').classList.contains('active'));
+
+    // 시간 모름 체크 → 시각 없이 계산 성공, 오류 표시 해제
+    const tu = vd.getElementById('timeUnknown');
+    tu.checked = true;
+    tu.dispatchEvent(new vw.Event('change', { bubbles: true }));
+    ok('시간 모름 체크 시 시각 오류 안내 해제', !err2.classList.contains('show') && err2.textContent === '', err2.textContent);
+    submitV();
+    await wait(350);
+    ok('시간 모름 체크 후 빈 시각도 계산 성공', vd.getElementById('view-result').classList.contains('active') &&
+      !!vw.__yw.state.saju && vw.__yw.state.saju.pillars.hour === null);
+    ok('계산 성공 시 오류 표시 해제', !err2.classList.contains('show') && btEl.getAttribute('aria-invalid') === null &&
+      bdEl.getAttribute('aria-invalid') === null, btEl.getAttribute('aria-invalid') + ' / ' + bdEl.getAttribute('aria-invalid'));
+
+    // 시각을 넣고 시간 모름 해제 → 정상 계산
+    tu.checked = false;
+    tu.dispatchEvent(new vw.Event('change', { bubbles: true }));
+    btEl.value = '08:00';
+    btEl.dispatchEvent(new vw.Event('change', { bubbles: true }));
+    await wait(250);
+    ok('시각 입력 후 계산 성공', !!vw.__yw.state.saju && vw.__yw.state.saju.pillars.hour !== null && !vw.__yw.state.saju.input.timeUnknown);
+    domV.window.close();
+  }
+
   /* ---------- 2. 계산 → 맛보기 티저 + 유료 잠금 ---------- */
   d.getElementById('birthDate').value = '1993-10-22';
   d.getElementById('birthTime').value = '08:00';

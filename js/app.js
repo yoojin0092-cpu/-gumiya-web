@@ -749,16 +749,35 @@
   }
 
   /* ---------------- 입력 ---------------- */
+  function fieldError(fieldId, msg) {
+    var e = new Error(msg);
+    e.field = fieldId;
+    return e;
+  }
+
+  /** 검증에 걸린 입력칸으로 포커스·스크롤을 옮기고 표시를 남긴다 */
+  function focusInvalidField(e) {
+    var id = e && e.field;
+    var target = id ? $(id) : null;
+    var bd = $('birthDate'), bt = $('birthTime');
+    if (bd) bd.removeAttribute('aria-invalid');
+    if (bt) bt.removeAttribute('aria-invalid');
+    if (!target) return;
+    try { target.setAttribute('aria-invalid', 'true'); } catch (x) {}
+    try { if (target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (x) {}
+    try { target.focus({ preventScroll: true }); } catch (x) { try { target.focus(); } catch (y) {} }
+  }
+
   function readForm() {
     var dateStr = ($('birthDate') || {}).value || '';
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
-    if (!m) throw new Error('생년월일을 선택해 주세요.');
+    if (!m) throw fieldError('birthDate', '생년월일을 입력해 주세요.');
     var unknown = ($('timeUnknown') || {}).checked;
     var t = ($('birthTime') || {}).value || '';
     var hour = 0, minute = 0;
     if (!unknown) {
       var tm = /^(\d{1,2}):(\d{2})$/.exec(t);
-      if (!tm) throw new Error('태어난 시각을 입력하거나 "시간 모름"을 선택해 주세요.');
+      if (!tm) throw fieldError('birthTime', '태어난 시각을 입력하거나 "시간 모름"을 선택해 주세요.');
       hour = +tm[1]; minute = +tm[2];
     }
     var cal = calendarMode();
@@ -873,9 +892,12 @@
       res = readFromForm(theme);
     } catch (e) {
       if (err) { err.textContent = e.message; err.classList.add('show'); }
-      if (!silent) toast(e.message);
+      if (!silent) { toast(e.message); focusInvalidField(e); }
       return false;
     }
+    var bdEl = $('birthDate'), btEl = $('birthTime');
+    if (bdEl) bdEl.removeAttribute('aria-invalid');
+    if (btEl) btEl.removeAttribute('aria-invalid');
     state.saju = res.saju;
     state.partner = res.partner;
     state.theme = theme;
@@ -3453,6 +3475,9 @@
     if (tu) {
       tu.addEventListener('change', function () {
         $('birthTime').disabled = tu.checked;
+        if (tu.checked && $('birthTime')) $('birthTime').removeAttribute('aria-invalid');
+        var fe = $('formError');
+        if (tu.checked && fe && fe.textContent.indexOf('태어난 시각') >= 0) { fe.textContent = ''; fe.classList.remove('show'); }
         recomputeIfReady();
       });
     }
@@ -3467,6 +3492,11 @@
           $('birthDate').max = '2050-12-31';
         } else if ($('birthDate')) {
           $('birthDate').max = '2100-12-31';
+        }
+        if (el.getAttribute && el.getAttribute('aria-invalid')) {
+          el.removeAttribute('aria-invalid');
+          var fe = $('formError');
+          if (fe) { fe.textContent = ''; fe.classList.remove('show'); }
         }
         var city = cityOf();
         var note = $('cityNote');

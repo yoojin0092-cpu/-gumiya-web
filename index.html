@@ -170,7 +170,8 @@
             </div>
             <div>
               <label for="birthDate">생년월일</label>
-              <input type="date" id="birthDate" value="2003-05-18" min="1900-01-01" max="2100-12-31" required />
+              <input type="date" id="birthDate" value="" min="1900-01-01" max="2100-12-31" placeholder="생년월일을 선택해 주세요" required />
+              <p class="hint" id="birthDateHint">생년월일을 입력해 주세요.</p>
             </div>
           </div>
           <p class="hint" id="calendarNote" hidden></p>
@@ -178,7 +179,8 @@
           <div class="form-row cols-2">
             <div>
               <label for="birthTime">태어난 시각 (24시간)</label>
-              <input type="time" id="birthTime" value="09:30" step="60" />
+              <input type="time" id="birthTime" value="" step="60" placeholder="예: 09:30" />
+              <p class="hint" id="birthTimeHint">시각을 모르면 아래 ‘시간 모름’을 체크해 주세요.</p>
               <label class="checkline" style="margin-top:7px;">
                 <input type="checkbox" id="timeUnknown" />
                 <span>시간 모름 (시주 없이 6글자로 계산)</span>
