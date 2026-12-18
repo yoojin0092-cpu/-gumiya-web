@@ -1362,8 +1362,12 @@
 
   /* ---- 인서트 영상(v3 스토리 영상) ----
      영상 자체에 BGM·구미호 대사가 들어 있어, 인서트가 보이는 동안 shrine-bgm.mp3는 울리지 않는다.
-     브라우저 자동재생 정책 때문에 항상 무음으로 시작하고, 사용자 제스처(탭·클릭)나 사운드 ON 설정이
-     확인되면 영상 소리를 켠다. 인서트를 닫으면 영상을 멈추고 그때부터 BGM이 이어진다. */
+
+     첫 진입은 '🚪 신당 입장하기' 게이트(1단계)를 먼저 보여 준다. 그 버튼을 누르기 전에는 영상도 BGM도
+     재생하지 않고, 누르는 순간 — 그 클릭 콜백 안에서 동기적으로 — muted=false · currentTime=0 · play()를
+     호출해 0초(문 열림)부터 소리 100%로 재생한다. (iOS Safari·모바일 Chrome은 사용자 제스처 안에서
+     시작한 재생만 소리를 허용한다. 그래서 '무음으로 틀고 나중에 켜기'가 아니라 처음부터 소리를 켠다.)
+     인서트를 닫으면 영상을 멈추고 그때부터 BGM이 이어진다. */
   var shrineVideoLoaded = false;      // 영상 src를 붙여 로드를 시작했는지 (딥링크 진입엔 끝까지 붙이지 않는다)
   var shrineVideoWasPlaying = false;  // 백그라운드로 갈 때 영상이 재생 중이었는지(복귀 시 재개용)
 
@@ -1371,6 +1375,14 @@
     var ov = $('shrineIntro');
     return !!ov && !ov.hidden;
   }
+
+  /** 입장 게이트(1단계)가 떠 있는 동안인지 — 이때는 영상도 BGM도 재생하지 않는다. */
+  function shrineGateNow() {
+    var g = $('shrineGate');
+    return !!g && !g.hidden && shrineOpenNow();
+  }
+
+  function shrineGateEl() { return $('shrineGate'); }
 
   function shrineVideoEl() { return $('shrineVideo'); }
 
@@ -1388,8 +1400,74 @@
     return v;
   }
 
+  /** 게이트의 안내 문구는 사용자의 사운드 설정을 그대로 보여 준다. */
+  function syncShrineGateChip() {
+    var chip = $('shrineGateChip');
+    if (chip) chip.textContent = bgmOn ? '🔊 소리가 함께 재생돼요' : '🔇 소리 없이 재생돼요';
+  }
+
+  /** 첫 진입: 문 앞에서 멈춰 있는 입장 게이트. 영상은 미리 받아 두기만 하고 재생하지 않는다. */
+  function showShrineGate() {
+    var ov = $('shrineIntro'), g = shrineGateEl(), v = shrineVideoEl();
+    if (!ov) return;
+    if (g) g.hidden = false;
+    ov.classList.add('is-gate');
+    // 게이트 단계에서는 아무 소리도 내지 않는다 — 첫 터치에 자동으로 재생을 붙이는 와이어도 잠시 뺀다.
+    dropBgmFirstGesture();
+    if (v) {
+      try { if (!v.paused) v.pause(); } catch (e) {}
+      try { v.muted = true; } catch (e) {}
+      try { v.currentTime = 0; } catch (e) {}
+    }
+    // 클릭 즉시 끊김 없이 시작되도록 영상만 미리 받아 둔다(재생은 금지).
+    loadShrineVideo();
+    syncShrineGateChip();
+    syncSoundUi();
+  }
+
+  /** '🚪 신당 입장하기' 클릭 — 클릭 콜백 안에서 동기적으로 소리 켠 재생을 시작한다(iOS Safari 필수).
+      사운드 설정이 OFF인 사용자는 무음으로 재생하고, 버튼 표시도 OFF 그대로 둔다. */
+  function enterShrine() {
+    var ov = $('shrineIntro'), g = shrineGateEl();
+    var v = loadShrineVideo();
+    if (v) {
+      try { v.muted = !bgmOn; } catch (e) {}
+      try { v.currentTime = 0; } catch (e) {}
+      var started = null;
+      try { started = v.play(); } catch (e) { started = null; }
+      if (started && typeof started.then === 'function') {
+        started.then(function () {
+          syncSoundUi();
+        }, function () {
+          // 소리 있는 재생이 막히면(정책·기기) 무음으로라도 영상은 틀어 준다 — 사운드 버튼은 ON 유지.
+          try { v.muted = true; } catch (e) {}
+          try {
+            var p2 = v.play();
+            if (p2 && typeof p2.catch === 'function') p2.catch(function () {});
+          } catch (e) {}
+        });
+      }
+    }
+    if (g) g.hidden = true;
+    if (ov) ov.classList.remove('is-gate');
+    try { document.body.style.overflow = 'hidden'; } catch (e) {}
+    try { localStorage.setItem(SHRINE_KEY, String(Date.now())); } catch (e) {}
+    syncSoundUi();
+  }
+
+  /** '조용히 바로 사주 보기' — 영상·BGM 없이 곧바로 입력 폼으로 간다. */
+  function shrineQuietEnter(e) {
+    if (e) { try { e.preventDefault(); e.stopPropagation(); } catch (err) {} }
+    closeShrine();
+    // 조용히 보겠다는 선택이므로 사운드도 OFF로 두고 버튼도 그렇게 보여 준다(한 번 누르면 다시 켜진다).
+    setBgm(false);
+    showView('home');
+    revealCalc(true);
+  }
+
   /** restart=true면 처음부터, gesture=true면 소리를 켠다(제스처 안에서는 바로 켤 수 있다). */
   function startShrineVideo(restart, gesture) {
+    if (shrineGateNow()) return;   // 입장 전에는 아무것도 재생하지 않는다
     var v = loadShrineVideo();
     if (!v) return;
     if (document.hidden) return;
@@ -1444,18 +1522,27 @@
     syncSoundUi();
     // BGM과 영상 소리가 겹치지 않게: 인서트 동안은 BGM을 멈추고 영상 소리만 쓴다.
     pauseBgm();
-    startShrineVideo(true, !!fromUser);
+    if (fromUser) {
+      // '처음으로'·히어로 버튼으로 다시 열 때는 이미 사용자 제스처가 있으므로 게이트 없이 0초부터 소리와 함께 재생한다.
+      enterShrine();
+    } else {
+      // 첫 진입 — '🚪 신당 입장하기' 게이트(1단계)를 먼저 보여 준다(입장 전 무재생).
+      showShrineGate();
+    }
     try { document.body.style.overflow = 'hidden'; } catch (e) {}
     try { localStorage.setItem(SHRINE_KEY, String(Date.now())); } catch (e) {}
   }
 
   function closeShrine() {
-    var ov = $('shrineIntro');
+    var ov = $('shrineIntro'), g = shrineGateEl();
     if (!ov) return;
+    if (g) g.hidden = true;
+    ov.classList.remove('is-gate');
     ov.hidden = true;
     stopShrineVideo();  // 영상을 멈춘 뒤 인서트를 닫는다 — 이어지는 BGM은 호출하는 쪽에서 시작한다.
     try { document.body.style.overflow = ''; } catch (e) {}
     try { localStorage.setItem(SHRINE_KEY, String(Date.now())); } catch (e) {}
+    if (bgmOn) wireBgmFirstGesture();
   }
 
   function shrineEnter() {
@@ -2795,6 +2882,7 @@
     if (document.hidden) return;
     // 인서트가 보이는 동안은 영상에 BGM·대사가 함께 들어 있으므로 shrine-bgm.mp3는 울리지 않는다.
     // (이 함수를 부르는 첫 터치 핸들러는 제스처 안이므로 영상 소리를 켜도 된다.)
+    if (shrineGateNow()) return;  // 입장 게이트가 떠 있는 동안은 아무 소리도 내지 않는다
     if (shrineOpenNow()) { startShrineVideo(false, true); return; }
     try {
       var p = a.play();
@@ -2820,7 +2908,9 @@
     bgmBroken = false;
     try { localStorage.setItem(SOUND_KEY, bgmOn ? 'on' : 'off'); } catch (e) {}
     if (bgmOn) {
-      if (shrineOpenNow()) {
+      if (shrineGateNow()) {
+        // 입장 전에는 소리를 내지 않는다 — 게이트의 '신당 입장하기'에서 켤 설정만 기억해 둔다.
+      } else if (shrineOpenNow()) {
         // 인서트 중에는 영상 소리가 그 역할을 한다 (버튼 클릭 자체가 제스처)
         startShrineVideo(false, true);
       } else {
@@ -2833,6 +2923,7 @@
       muteShrineVideo();
     }
     syncSoundUi();
+    syncShrineGateChip();
   }
 
   function toggleBgm(e) {
@@ -3314,6 +3405,13 @@
     if (shrineBtn) shrineBtn.addEventListener('click', function () { openShrine(true); });
     var shrineEnterBtn = $('shrineEnter');
     if (shrineEnterBtn) shrineEnterBtn.addEventListener('click', shrineEnter);
+    var shrineGateBtn = $('shrineGateBtn');
+    if (shrineGateBtn) shrineGateBtn.addEventListener('click', function (e) {
+      if (e) { try { e.preventDefault(); } catch (err) {} }
+      enterShrine();
+    });
+    var shrineQuietBtn = $('shrineQuietBtn');
+    if (shrineQuietBtn) shrineQuietBtn.addEventListener('click', shrineQuietEnter);
     var shrineSound = $('shrineSound');
     if (shrineSound) shrineSound.addEventListener('click', toggleBgm);
     var tarotBtn = $('tarotDrawBtn');

@@ -818,32 +818,63 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
       d.querySelectorAll('#sec-allin .ai-badge')[2].textContent);
   }
 
-  /* ---------- 8-e. 첫 화면: 신당 인서트 → '내 사주 보기' → 만세력 입력 폼 ---------- */
+  /* ---------- 8-e. 첫 화면: '🚪 신당 입장하기' 게이트 → 0초·소리 100% 영상 → '내 사주 보기' ---------- */
   {
     const sdom = loadPage('index.html');
     const sw = sdom.window, sd = sw.document;
     const ov = sd.getElementById('shrineIntro');
     const sv = sd.getElementById('shrineVideo');
+    const gate = sd.getElementById('shrineGate');
     const vPlays = () => (sw.__mediaPlays || []).filter((x) => x === 'shrineVideo').length;
     const bPlays = () => (sw.__mediaPlays || []).filter((x) => x === 'bgm').length;
     const vPauses = () => (sw.__mediaPauses || []).filter((x) => x === 'shrineVideo').length;
     const bPauses = () => (sw.__mediaPauses || []).filter((x) => x === 'bgm').length;
+    const clickEl = (el) => el.dispatchEvent(new sw.MouseEvent('click', { bubbles: true, cancelable: true }));
     let opened = false;
     for (let i = 0; i < 20 && !opened; i++) { await wait(50); opened = ov && !ov.hidden; }
     ok('진입 즉시 신당 인서트 표시', opened);
-    ok('인서트 대사', sd.querySelector('.shrine-line').textContent.indexOf('마주할 자신이 있다면') >= 0,
-      sd.querySelector('.shrine-line').textContent);
-    ok('인서트 메인 CTA = 내 사주 보기', sd.getElementById('shrineEnter').textContent.trim() === '내 사주 보기',
-      sd.getElementById('shrineEnter').textContent);
-    ok('2컷 선택지(주변을 둘러보기) 완전 삭제', !sd.getElementById('shrineChoice') &&
-      !sd.querySelector('#shrineIntro .sc-btn') && sd.querySelectorAll('.shrine-skip').length === 0);
 
-    /* 인서트 영상(v3 스토리 영상) — 요소·포스터·파일 */
-    ok('인서트 영상 요소 존재', !!sv && sv.tagName === 'VIDEO');
-    ok('영상 9:16 속성(autoplay·muted·loop·playsinline)', (function () {
-      return !!sv && sv.hasAttribute('autoplay') && sv.hasAttribute('muted') && sv.hasAttribute('loop') &&
-        sv.hasAttribute('playsinline') && sv.getAttribute('width') === '720' && sv.getAttribute('height') === '1280';
+    /* ---- 1단계: 입장 게이트 ---- */
+    ok('입장 게이트 존재·표시', !!gate && gate.hidden === false);
+    ok('게이트 배경 = 포스터 이미지(webp+png)', (function () {
+      if (!gate) return false;
+      const img = gate.querySelector('.shrine-gate-bg img');
+      const src = gate.querySelector('.shrine-gate-bg source');
+      return !!img && img.getAttribute('src') === 'assets/hero-gumiho.png' &&
+        !!src && src.getAttribute('srcset') === 'assets/webp/hero-gumiho.webp';
     })());
+    ok('게이트 브랜드 타이틀(구미야)', (function () {
+      const t = gate && gate.querySelector('.shrine-gate-title');
+      return !!t && t.textContent.replace(/\s+/g, '') === '구미야';
+    })(), gate && gate.querySelector('.shrine-gate-title') && gate.querySelector('.shrine-gate-title').textContent);
+    ok('게이트 입장 버튼 = 🚪 신당 입장하기', (function () {
+      const b = sd.getElementById('shrineGateBtn');
+      return !!b && b.textContent.indexOf('🚪') >= 0 && b.textContent.indexOf('신당 입장하기') >= 0;
+    })(), sd.getElementById('shrineGateBtn') && sd.getElementById('shrineGateBtn').textContent);
+    ok('게이트 소리 안내 칩(🔊 소리가 함께 재생돼요)', (function () {
+      const c = sd.getElementById('shrineGateChip');
+      return !!c && c.textContent.indexOf('🔊') >= 0 && c.textContent.indexOf('소리가 함께') >= 0;
+    })(), sd.getElementById('shrineGateChip') && sd.getElementById('shrineGateChip').textContent);
+    ok('게이트 보조 버튼(조용히 바로 사주 보기)', (function () {
+      const b = sd.getElementById('shrineQuietBtn');
+      return !!b && b.textContent.replace(/\s+/g, ' ').trim() === '조용히 바로 사주 보기';
+    })(), sd.getElementById('shrineQuietBtn') && sd.getElementById('shrineQuietBtn').textContent);
+    ok('게이트 단계에선 영상 아래 문구·사운드 버튼 감춤', ov.classList.contains('is-gate'));
+
+    /* ---- 입장 전에는 아무것도 재생하지 않는다 ---- */
+    ok('입장 전 영상은 재생하지 않는다', vPlays() === 0, String(vPlays()));
+    ok('입장 전 BGM도 울리지 않는다', bPlays() === 0, String(bPlays()));
+    ok('입장 전 영상은 무음·0초', sv.muted === true && sv.currentTime === 0);
+    sd.body.dispatchEvent(new sw.MouseEvent('pointerdown', { bubbles: true }));
+    await wait(80);
+    ok('입장 전 첫 터치에도 영상·BGM이 시작되지 않는다', vPlays() === 0 && bPlays() === 0,
+      String(vPlays()) + ' / ' + String(bPlays()));
+
+    /* ---- 인서트 영상(v3 스토리 영상) 요소·파일 ---- */
+    ok('인서트 영상 요소 존재', !!sv && sv.tagName === 'VIDEO');
+    ok('영상 속성(muted·loop·playsinline·무자동재생)', !!sv && !sv.hasAttribute('autoplay') &&
+      sv.hasAttribute('muted') && sv.hasAttribute('loop') && sv.hasAttribute('playsinline') &&
+      sv.getAttribute('width') === '720' && sv.getAttribute('height') === '1280');
     ok('영상 포스터 = 히어로 이미지', !!sv && sv.getAttribute('poster') === 'assets/webp/hero-gumiho.webp');
     ok('오프닝 비주얼 로컬 에셋', (function () {
       const img = sv && sv.querySelector('img');
@@ -851,32 +882,43 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     })());
     ok('인서트 영상 파일 배치·용량(5MB 이하)', fs.existsSync(path.join(ROOT, 'assets/gumiho-story.mp4')) &&
       fs.statSync(path.join(ROOT, 'assets/gumiho-story.mp4')).size < 5 * 1024 * 1024);
-    ok('인서트가 열리면 영상을 받아 재생', !!sv && sv.getAttribute('src') === 'assets/gumiho-story.mp4' &&
-      sv.getAttribute('preload') === 'auto' && vPlays() > 0, String(vPlays()));
-    ok('영상은 무음으로 자동 시작(자동재생 정책)', !!sv && sv.muted === true);
-    ok('인서트 동안 BGM(shrine-bgm.mp3)은 울리지 않음', bPlays() === 0, String(bPlays()));
-
+    ok('입장 전 영상을 미리 받아 둔다(끊김 없이 시작·재생은 안 함)', !!sv &&
+      sv.getAttribute('src') === 'assets/gumiho-story.mp4' && sv.getAttribute('preload') === 'auto');
+    ok('인서트 대사', sd.querySelector('.shrine-line').textContent.indexOf('마주할 자신이 있다면') >= 0,
+      sd.querySelector('.shrine-line').textContent);
+    ok('인서트 메인 CTA = 내 사주 보기', sd.getElementById('shrineEnter').textContent.trim() === '내 사주 보기',
+      sd.getElementById('shrineEnter').textContent);
+    ok('2컷 선택지(주변을 둘러보기) 완전 삭제', !sd.getElementById('shrineChoice') &&
+      !sd.querySelector('#shrineIntro .sc-btn') && sd.querySelectorAll('.shrine-skip').length === 0);
     ok('진입 시 만세력 입력 폼은 숨겨져 있음', sd.getElementById('saju').hidden === true);
     ok('인서트 사운드 버튼 기본 ON', sd.getElementById('shrineSound').getAttribute('aria-pressed') === 'true' &&
       sd.getElementById('shrineSound').textContent.indexOf('ON') >= 0, sd.getElementById('shrineSound').textContent);
 
-    /* 첫 터치(제스처) → 자동재생 차단을 풀고 영상 소리 ON */
-    sd.body.dispatchEvent(new sw.MouseEvent('pointerdown', { bubbles: true }));
-    await wait(60);
-    ok('첫 터치에 영상 소리 켜짐', sv.muted === false);
-    ok('첫 터치에도 BGM은 여전히 울리지 않음', bPlays() === 0, String(bPlays()));
+    /* ---- 입장 버튼 클릭(사용자 제스처) → 0초부터 소리 100% ---- */
+    clickEl(sd.getElementById('shrineGateBtn'));
+    await wait(80);
+    ok('입장 버튼 클릭 → 게이트 닫힘', gate.hidden === true && !ov.classList.contains('is-gate'));
+    ok('입장 버튼 클릭 → 소리 켠 채 재생(muted=false)', sv.muted === false);
+    ok('입장 버튼 클릭 → 영상 재생 시작', vPlays() === 1, String(vPlays()));
+    ok('입장 버튼 클릭 → 0초(문 열림)부터', sv.currentTime === 0, String(sv.currentTime));
+    ok('입장 중 BGM은 울리지 않는다', bPlays() === 0, String(bPlays()));
+    ok('입장 후 헤더·인서트 사운드 버튼 ON', sd.getElementById('soundBtn').getAttribute('aria-pressed') === 'true' &&
+      sd.getElementById('shrineSound').getAttribute('aria-pressed') === 'true');
 
-    /* 사운드 OFF → 영상·BGM 모두 무음 / ON → 영상 소리 복귀 */
-    sd.getElementById('shrineSound').dispatchEvent(new sw.MouseEvent('click', { bubbles: true }));
-    await wait(30);
+    /* ---- 사운드 OFF → 영상 무음 / ON → 영상 소리 복귀 ---- */
+    clickEl(sd.getElementById('shrineSound'));
+    await wait(40);
     ok('인서트 사운드 OFF → 영상 무음·BGM 없음', sv.muted === true && bPlays() === 0 &&
       sw.localStorage.getItem('gumiya_sound_v1') === 'off');
-    sd.getElementById('shrineSound').dispatchEvent(new sw.MouseEvent('click', { bubbles: true }));
-    await wait(40);
+    ok('사운드 OFF면 게이트 칩도 무음 안내', sd.getElementById('shrineGateChip').textContent.indexOf('소리 없이') >= 0,
+      sd.getElementById('shrineGateChip').textContent);
+    clickEl(sd.getElementById('shrineSound'));
+    await wait(50);
     ok('인서트 사운드 ON → 영상 소리 복귀', sv.muted === false && sw.localStorage.getItem('gumiya_sound_v1') === 'on');
 
+    /* ---- '내 사주 보기' → 영상 정지 + BGM 전환 + 입력 폼 ---- */
     const pa0 = vPauses(), bp0 = bPlays();
-    sd.getElementById('shrineEnter').dispatchEvent(new sw.MouseEvent('click', { bubbles: true }));
+    clickEl(sd.getElementById('shrineEnter'));
     await wait(140);
     ok('내 사주 보기 → 인서트 닫힘', sd.getElementById('shrineIntro').hidden);
     ok('내 사주 보기 → 영상 정지', vPauses() === pa0 + 1, String(vPauses()) + ' / ' + String(pa0));
@@ -887,20 +929,22 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
       !!sd.getElementById('calcBtn') && !!sd.getElementById('birthDate'));
     ok('본 기록 저장', !!sw.localStorage.getItem('gumiya_shrine_v1'));
 
-    /* '처음으로'처럼 다시 인서트를 열면 영상은 처음부터, BGM은 잠시 멈춘다 */
+    /* ---- '처음으로'로 다시 열면 게이트 없이 0초·소리와 함께 재생 ---- */
     sv.currentTime = 5;
     const pl1 = vPlays(), bp1 = bPauses(), bpp1 = bPlays();
-    sd.getElementById('shrineOpenBtn').dispatchEvent(new sw.MouseEvent('click', { bubbles: true }));
+    clickEl(sd.getElementById('shrineOpenBtn'));
     await wait(90);
     ok('홈 버튼으로 인서트 다시 열기', !sd.getElementById('shrineIntro').hidden);
-    ok('다시 열면 영상 처음부터 재생', vPlays() === pl1 + 1 && sv.currentTime === 0,
-      String(vPlays()) + ' / currentTime ' + String(sv.currentTime));
+    ok('다시 열면 게이트 없이 바로 영상', gate.hidden === true && !ov.classList.contains('is-gate'));
+    ok('다시 열면 영상 처음부터 소리와 함께', vPlays() === pl1 + 1 && sv.currentTime === 0 && sv.muted === false,
+      String(vPlays()) + ' / currentTime ' + String(sv.currentTime) + ' / muted ' + String(sv.muted));
     ok('다시 열면 BGM은 멈춤', bPauses() > bp1 && bPlays() === bpp1, String(bPauses()) + ' / ' + String(bpp1));
 
-    // 재방문(이미 본 기록이 있어도)에도 입구 인서트는 다시 뜨고 폼은 다시 숨어 있다
+    // 재방문(이미 본 기록이 있어도)에도 입구 게이트는 다시 뜨고 폼은 다시 숨어 있다
     const sdom2 = loadPage('index.html', '', { gumiya_shrine_v1: '1' });
-    await wait(200);
-    ok('재방문에도 인서트 표시', !sdom2.window.document.getElementById('shrineIntro').hidden &&
+    await wait(300);
+    ok('재방문에도 인서트·게이트 표시', !sdom2.window.document.getElementById('shrineIntro').hidden &&
+      sdom2.window.document.getElementById('shrineGate').hidden === false &&
       sdom2.window.document.getElementById('saju').hidden === true);
 
     // 딥링크(?d=...&id=...)는 결과가 바로 보이고, 입력 폼도 열려 있다
@@ -920,17 +964,40 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
       sdom4.window.document.getElementById('saju').hidden === false);
     ok('#saju 진입에도 영상 로드 없음', (sdom4.window.__mediaPlays || []).indexOf('shrineVideo') < 0);
 
-    // 추적 파라미터만 붙은 주소는 딥링크가 아니므로 인서트가 그대로 뜬다
+    // 추적 파라미터만 붙은 주소는 딥링크가 아니므로 게이트가 그대로 뜬다
     const sdom5 = loadPage('index.html', '?utm_source=newsletter');
-    await wait(200);
-    ok('utm 파라미터만 붙은 주소엔 인서트 표시', sdom5.window.document.getElementById('shrineIntro').hidden === false &&
+    await wait(300);
+    ok('utm 파라미터만 붙은 주소엔 인서트·게이트 표시', sdom5.window.document.getElementById('shrineIntro').hidden === false &&
+      sdom5.window.document.getElementById('shrineGate').hidden === false &&
       sdom5.window.document.getElementById('saju').hidden === true);
+
+    /* ---- '조용히 바로 사주 보기' → 소리 없이 바로 입력 폼 ---- */
+    const qdom = loadPage('index.html');
+    await wait(300);
+    const qw = qdom.window, qd = qw.document;
+    qd.getElementById('shrineQuietBtn').dispatchEvent(new qw.MouseEvent('click', { bubbles: true, cancelable: true }));
+    await wait(120);
+    ok('조용히 → 인서트 닫히고 입력 폼 표시', qd.getElementById('shrineIntro').hidden === true &&
+      qd.getElementById('saju').hidden === false);
+    ok('조용히 → 영상은 재생하지 않는다', (qw.__mediaPlays || []).indexOf('shrineVideo') < 0,
+      String((qw.__mediaPlays || []).join(',')));
+    ok('조용히 → BGM 없음·사운드 OFF 표시', (qw.__mediaPlays || []).indexOf('bgm') < 0 &&
+      qd.getElementById('soundBtn').getAttribute('aria-pressed') === 'false' &&
+      qd.getElementById('soundBtn').textContent.indexOf('OFF') >= 0);
+
+    // 사운드가 꺼진 상태로 재방문하면 게이트 칩도 '소리 없이'로 안내한다
+    const mdom = loadPage('index.html', '', { gumiya_sound_v1: 'off' });
+    await wait(300);
+    ok('사운드 OFF 재방문 → 게이트 칩 무음 안내', mdom.window.document.getElementById('shrineGateChip').textContent.indexOf('소리 없이') >= 0,
+      mdom.window.document.getElementById('shrineGateChip').textContent);
 
     sdom.window.close();
     sdom2.window.close();
     sdom3.window.close();
     sdom4.window.close();
     sdom5.window.close();
+    qdom.window.close();
+    mdom.window.close();
   }
 
   /* ---------- 8-b. 2026-12 보강: 입력 확인 배지 · 결제 모달 안내 · 복원 코드 ---------- */

@@ -1931,6 +1931,111 @@ body.pay-open { overflow: hidden; }
 .sound-toggle:active { transform: scale(.97); }
 .sound-toggle.off { color: #9c9caa; border-color: rgba(255, 255, 255, .14); }
 .shrine-sound { position: absolute; top: 12px; right: 12px; z-index: 4; }
+
+/* ---- 1단계: 입장 게이트 ----
+   '🚪 신당 입장하기'를 누르기 전까지 영상·BGM은 조용하다. 문 앞(포스터 + 어두운 붉은 스크림)에서
+   브랜드와 초대 문구·입장 버튼만 보여 주고, 클릭 순간 0초부터 소리 100%로 영상이 시작된다. */
+.shrine-gate {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow: hidden;
+  background: #07040a;
+  animation: shrineIn 0.5s ease both;
+}
+.shrine-gate[hidden] { display: none; }
+.shrine-gate-bg { position: absolute; inset: 0; }
+.shrine-gate-bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 22%;
+  transform: scale(1.04);
+  filter: brightness(0.74) saturate(1.06) contrast(1.02);
+}
+.shrine-gate::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(88% 58% at 50% 26%, rgba(255, 46, 99, 0.22), rgba(255, 46, 99, 0) 66%),
+    linear-gradient(180deg, rgba(12, 4, 11, 0.74) 0%, rgba(12, 4, 11, 0.22) 30%, rgba(12, 4, 11, 0.58) 56%, rgba(7, 4, 10, 0.93) 80%, #050407 100%);
+}
+.shrine-gate-copy {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 20px calc(20px + env(safe-area-inset-bottom));
+  text-align: center;
+}
+.shrine-gate-kicker {
+  font-size: 10.5px;
+  letter-spacing: 0.32em;
+  color: var(--gold);
+  font-weight: 800;
+  margin: 0 0 8px;
+  animation: shrineUp 1s ease 0.2s both;
+}
+.shrine-gate-title {
+  font-size: clamp(32px, 9.5vw, 44px);
+  line-height: 1.08;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  margin: 0 0 10px;
+  color: #fff;
+  text-shadow: 0 4px 34px rgba(255, 46, 99, 0.5), 0 0 70px rgba(0, 0, 0, 0.65);
+  animation: shrineUp 1s ease 0.3s both;
+}
+.shrine-gate-title span { color: var(--pink); }
+.shrine-gate-line {
+  font-size: clamp(12.5px, 3.6vw, 14px);
+  line-height: 1.5;
+  color: #ded9e2;
+  margin: 0 0 18px;
+  animation: shrineUp 1s ease 0.42s both;
+}
+.shrine-gate-btn {
+  width: 100%;
+  max-width: 320px;
+  padding: 17px 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 46, 99, 0.55);
+  background: linear-gradient(160deg, #ff2e63, #c2114a);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  box-shadow: 0 14px 34px rgba(255, 46, 99, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  animation: shrineUp 1s ease 0.52s both, shrinePulse 2.6s ease-in-out 1.7s infinite;
+}
+.shrine-gate-btn:active { transform: scale(0.985); }
+.shrine-gate-chip {
+  font-size: 11px;
+  color: #f2d7de;
+  margin: 9px 0 0;
+  letter-spacing: 0.01em;
+  animation: shrineUp 1s ease 0.62s both;
+}
+.shrine-gate-quiet {
+  margin: 15px 0 0;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.3);
+  color: #b6b2bf;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  animation: shrineUp 1s ease 0.72s both;
+}
+.shrine-gate-quiet:active { transform: scale(0.98); color: #fff; }
+/* 게이트 단계에서는 영상 아래 문구·사운드 버튼을 감춘다(스크린리더 초점도 막는다) */
+.shrine.is-gate .shrine-stage, .shrine.is-gate .shrine-sound { visibility: hidden; }
 .story-sound { position: fixed; top: calc(14px + env(safe-area-inset-top)); right: 56px; z-index: 95; }
 .shrine-stage {
   position: absolute;
@@ -1990,8 +2095,9 @@ body.pay-open { overflow: hidden; }
   .md-lists { grid-template-columns: 1fr 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sig-aurora, .shrine-glow, .shrine-enter { animation: none !important; }
+  .sig-aurora, .shrine-glow, .shrine-enter, .shrine-gate-btn { animation: none !important; }
   .shrine-kicker, .shrine-line, .shrine-sub, .shrine-foot, #saju.calc-in { animation: none !important; }
+  .shrine-gate, .shrine-gate-kicker, .shrine-gate-title, .shrine-gate-line, .shrine-gate-chip, .shrine-gate-quiet { animation: none !important; }
   .story-art img, .story-orb, .story-scroll-cue, .story-copy { animation: none !important; }
   .story-beat { transition: none !important; filter: none !important; transform: none !important; opacity: .7 !important; }
   .story-beat.is-active { opacity: 1 !important; }
