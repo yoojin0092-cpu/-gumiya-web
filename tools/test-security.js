@@ -114,7 +114,7 @@ ok('결제 모달 입력 확인 배지·구매 복원 버튼·환불 링크', /p
 ok('terms.html 환불 조항 id=refund', terms.indexOf('id="refund"') >= 0);
 ok('결과 화면 입력 확인 배지·복원 코드 패널', app.indexOf('birthCheckBadge') >= 0 && app.indexOf('receiptPanel') >= 0 && app.indexOf('restoreCodeText') >= 0);
 ok('결과 카드 이미지 캔버스·다운로드 생성기', /drawResultCard/.test(app) && /saveImageBtn/.test(app) && /gumiya-result\.png/.test(app) && /1080/.test(app) && /1350/.test(app));
-ok('OG 이미지 jpg 메타가 모든 페이지에 적용', htmls.filter((f) => !/404\.html$/.test(f)).every((f) => /og-gumiya\.jpg/.test(fs.readFileSync(f, 'utf8'))));
+ok('OG 이미지 jpg 메타가 모든 페이지에 적용', htmls.filter((f) => !/404\.html$/.test(f) && !/google[0-9a-f]+\.html$/i.test(f)).every((f) => /og-gumiya\.jpg/.test(fs.readFileSync(f, 'utf8'))));
 
 // 2026-12 GA4 이용 통계 — CSP 허용·전 페이지 로드·고지·PII 차단
 const cspLine = (headers.match(/^\s*Content-Security-Policy:.*$/m) || [''])[0];
