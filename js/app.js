@@ -1352,18 +1352,99 @@
     closeShrine();
     if (target === 'today') {
       openTheme('today');
+      playBgm();
       return;
     }
     showView('home');
+    playBgm();
     revealCalc(true);
   }
 
-  function openShrine() {
+  /* ---- 인서트 영상(v3 스토리 영상) ----
+     영상 자체에 BGM·구미호 대사가 들어 있어, 인서트가 보이는 동안 shrine-bgm.mp3는 울리지 않는다.
+     브라우저 자동재생 정책 때문에 항상 무음으로 시작하고, 사용자 제스처(탭·클릭)나 사운드 ON 설정이
+     확인되면 영상 소리를 켠다. 인서트를 닫으면 영상을 멈추고 그때부터 BGM이 이어진다. */
+  var shrineVideoLoaded = false;      // 영상 src를 붙여 로드를 시작했는지 (딥링크 진입엔 끝까지 붙이지 않는다)
+  var shrineVideoWasPlaying = false;  // 백그라운드로 갈 때 영상이 재생 중이었는지(복귀 시 재개용)
+
+  function shrineOpenNow() {
+    var ov = $('shrineIntro');
+    return !!ov && !ov.hidden;
+  }
+
+  function shrineVideoEl() { return $('shrineVideo'); }
+
+  /** 인서트를 실제로 열 때만 영상을 받는다 — data-src를 src로 옮긴다. */
+  function loadShrineVideo() {
+    var v = shrineVideoEl();
+    if (!v) return null;
+    if (!shrineVideoLoaded) {
+      var src = v.getAttribute('data-src');
+      if (!src) return v;
+      v.setAttribute('src', src);
+      try { if (v.preload !== 'auto') v.preload = 'auto'; } catch (e) {}
+      shrineVideoLoaded = true;
+    }
+    return v;
+  }
+
+  /** restart=true면 처음부터, gesture=true면 소리를 켠다(제스처 안에서는 바로 켤 수 있다). */
+  function startShrineVideo(restart, gesture) {
+    var v = loadShrineVideo();
+    if (!v) return;
+    if (document.hidden) return;
+    var wasPlaying = false;
+    try { wasPlaying = !v.paused; } catch (e) { wasPlaying = false; }
+    // 첫 재생은 반드시 무음 — 소리는 재생이 시작된 뒤(제스처가 있으면)에 켠다.
+    if (restart || !wasPlaying) { try { v.muted = true; } catch (e) {} }
+    if (restart) { try { v.currentTime = 0; } catch (e) {} }
+    try {
+      var p = v.play();
+      if (p && typeof p.then === 'function') {
+        p.then(function () {
+          if (gesture) unmuteShrineVideo();
+        }, function () { /* 자동재생 차단 → 무음 상태 그대로 둔다(첫 터치에서 다시 시도) */ });
+      } else if (gesture) {
+        unmuteShrineVideo();
+      }
+    } catch (e) {}
+  }
+
+  function resumeShrineVideo() {
+    var v = shrineVideoEl();
+    if (!v || document.hidden) return;
+    try {
+      var p = v.play();
+      if (p && typeof p.catch === 'function') p.catch(function () {});
+    } catch (e) {}
+  }
+
+  function unmuteShrineVideo() {
+    var v = shrineVideoEl();
+    if (!v || !bgmOn) return;
+    try { v.muted = false; } catch (e) {}
+  }
+
+  function muteShrineVideo() {
+    var v = shrineVideoEl();
+    if (!v) return;
+    try { v.muted = true; } catch (e) {}
+  }
+
+  function stopShrineVideo() {
+    var v = shrineVideoEl();
+    if (!v) return;
+    try { v.pause(); } catch (e) {}
+  }
+
+  function openShrine(fromUser) {
     var ov = $('shrineIntro');
     if (!ov) return;
     ov.hidden = false;
     syncSoundUi();
-    playBgm();
+    // BGM과 영상 소리가 겹치지 않게: 인서트 동안은 BGM을 멈추고 영상 소리만 쓴다.
+    pauseBgm();
+    startShrineVideo(true, !!fromUser);
     try { document.body.style.overflow = 'hidden'; } catch (e) {}
     try { localStorage.setItem(SHRINE_KEY, String(Date.now())); } catch (e) {}
   }
@@ -1372,15 +1453,15 @@
     var ov = $('shrineIntro');
     if (!ov) return;
     ov.hidden = true;
+    stopShrineVideo();  // 영상을 멈춘 뒤 인서트를 닫는다 — 이어지는 BGM은 호출하는 쪽에서 시작한다.
     try { document.body.style.overflow = ''; } catch (e) {}
     try { localStorage.setItem(SHRINE_KEY, String(Date.now())); } catch (e) {}
-    // 배경음악은 인서트를 닫아도 계속 흐른다(기본 ON) — 사용자가 사운드 버튼으로 끊 때만 멈춘다.
   }
 
   function shrineEnter() {
-    // 인서트의 '내 사주 보기' → BGM을 확실히 켜고, 인서트를 닫고, 만세력 입력 폼을 부드럽게 띄운다.
-    playBgm();
+    // 인서트의 '내 사주 보기' → 영상을 멈추고 그 소리 자리를 shrine-bgm.mp3가 이어받는다.
     closeShrine();
+    playBgm();
     showView('home');
     revealCalc(true);
   }
@@ -2470,7 +2551,7 @@
     var sbag = $('sbAgainBtn');
     if (sbag) sbag.addEventListener('click', function () { showView('home'); revealCalc(true); });
     var sbhm = $('sbHomeBtn');
-    if (sbhm) sbhm.addEventListener('click', openShrine);
+    if (sbhm) sbhm.addEventListener('click', function () { openShrine(true); });
     var ebb = $('editBirthBtn');
     if (ebb) ebb.addEventListener('click', editBirthInfo);
     var crb = $('copyRestoreBtn');
@@ -2712,6 +2793,9 @@
     var a = bgmEl();
     if (!a || !bgmOn) return;
     if (document.hidden) return;
+    // 인서트가 보이는 동안은 영상에 BGM·대사가 함께 들어 있으므로 shrine-bgm.mp3는 울리지 않는다.
+    // (이 함수를 부르는 첫 터치 핸들러는 제스처 안이므로 영상 소리를 켜도 된다.)
+    if (shrineOpenNow()) { startShrineVideo(false, true); return; }
     try {
       var p = a.play();
       if (p && typeof p.then === 'function') {
@@ -2735,7 +2819,19 @@
     bgmNeedsGesture = false;
     bgmBroken = false;
     try { localStorage.setItem(SOUND_KEY, bgmOn ? 'on' : 'off'); } catch (e) {}
-    if (bgmOn) { wireBgmFirstGesture(); playBgm(); } else { dropBgmFirstGesture(); pauseBgm(); }
+    if (bgmOn) {
+      if (shrineOpenNow()) {
+        // 인서트 중에는 영상 소리가 그 역할을 한다 (버튼 클릭 자체가 제스처)
+        startShrineVideo(false, true);
+      } else {
+        wireBgmFirstGesture();
+        playBgm();
+      }
+    } else {
+      dropBgmFirstGesture();
+      pauseBgm();
+      muteShrineVideo();
+    }
     syncSoundUi();
   }
 
@@ -2786,28 +2882,42 @@
       });
     }
     document.addEventListener('visibilitychange', function () {
-      var el = bgmEl();
+      var el = bgmEl(), v = shrineVideoEl();
       if (document.hidden) {
         bgmWasPlaying = !!(el && !el.paused);
         if (bgmWasPlaying) pauseBgm();
+        shrineVideoWasPlaying = !!(v && !v.paused);
+        if (shrineVideoWasPlaying) stopShrineVideo();
       } else {
         var again = bgmWasPlaying;
         bgmWasPlaying = false;
-        if (again && bgmOn) playBgm();
+        if (shrineOpenNow()) {
+          // 인서트 중이면 영상이 소리를 맡고 있으니 영상만 이어서 재생한다.
+          if (shrineVideoWasPlaying) { shrineVideoWasPlaying = false; resumeShrineVideo(); }
+        } else if (again && bgmOn) {
+          playBgm();
+        }
       }
     });
     window.addEventListener('pagehide', function () {
-      var el = bgmEl();
+      var el = bgmEl(), v = shrineVideoEl();
       bgmWasPlaying = !!(el && !el.paused);
       pauseBgm();
+      shrineVideoWasPlaying = !!(v && !v.paused);
+      if (shrineVideoWasPlaying) stopShrineVideo();
     });
     window.addEventListener('pageshow', function () {
+      if (shrineOpenNow()) {
+        if (shrineVideoWasPlaying) { shrineVideoWasPlaying = false; resumeShrineVideo(); }
+        return;
+      }
       if (bgmWasPlaying && bgmOn) playBgm();
       bgmWasPlaying = false;
     });
     // 진입 즉시 재생을 시도하고, 막히면 첫 터치를 기다린다.
+    // 첫 화면이 신당 인서트면 영상이 소리를 맡으므로 BGM은 인서트를 닫을 때 시작한다.
     if (bgmOn) wireBgmFirstGesture();
-    playBgm();
+    if (skipShrineInsert()) playBgm();
   }
 
   /* ---------------- 스토리 프리뷰 스크롤 모션 ---------------- */
@@ -3201,7 +3311,7 @@
     });
 
     var shrineBtn = $('shrineOpenBtn');
-    if (shrineBtn) shrineBtn.addEventListener('click', function () { playBgm(); openShrine(); });
+    if (shrineBtn) shrineBtn.addEventListener('click', function () { openShrine(true); });
     var shrineEnterBtn = $('shrineEnter');
     if (shrineEnterBtn) shrineEnterBtn.addEventListener('click', shrineEnter);
     var shrineSound = $('shrineSound');

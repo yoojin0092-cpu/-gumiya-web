@@ -89,13 +89,15 @@ function change(win, el, value) { el.value = value; el.dispatchEvent(new win.Eve
       d.getElementById('shrineSound').textContent.indexOf('ON') >= 0, d.getElementById('shrineSound').textContent);
     ok('자동재생 차단 시 저장 설정도 유지(off 아님)', window.localStorage.getItem('gumiya_sound_v1') !== 'off',
       String(window.localStorage.getItem('gumiya_sound_v1')));
-    // 첫 터치에서 자동으로 재생을 다시 시도한다(차단 해제 후)
+    // 인서트가 떠 있는 동안은 영상이 소리를 맡는다 — 첫 포인터 입력이 BGM을 깨우지 않는다
     window.__rejectPlay = false;
     const plays0 = window.__playCalls || 0;
+    const sv = d.getElementById('shrineVideo');
     d.body.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true }));
     await wait(60);
-    ok('첫 포인터 입력에 BGM 재생 시도', (window.__playCalls || 0) === plays0 + 1 && playing === true,
+    ok('인서트 중 첫 터치는 BGM을 깨우지 않는다', (window.__playCalls || 0) === plays0 && playing === false,
       String(window.__playCalls));
+    ok('인서트 영상이 소리를 맡는다', !!sv && sv.getAttribute('src') === 'assets/gumiho-story.mp4');
 
     click(window, d.getElementById('shrineSound'));
     ok('사운드 끄기 → OFF·저장 off', d.getElementById('shrineSound').getAttribute('aria-pressed') === 'false' &&
@@ -110,7 +112,7 @@ function change(win, el, value) { el.value = value; el.dispatchEvent(new win.Eve
     // 인서트를 닫아도 BGM은 이어진다
     click(window, d.getElementById('shrineEnter'));
     await wait(60);
-    ok('인서트 닫고 입력 폼이 떠도 BGM 유지', playing === true && window.__bgmPlayed === true);
+    ok('인서트 닫고 입력 폼이 떠도 BGM 유지', playing === true, String(playing));
 
     // 백그라운드 전환 시 정지, 복귀 시 재개
     playing = true;

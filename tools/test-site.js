@@ -45,8 +45,17 @@ function loadPage(file, query, seed, extra) {
     beforeParse(win) {
       win.scrollTo = () => {};
       win.HTMLElement.prototype.scrollIntoView = () => {};
-      win.HTMLMediaElement.prototype.play = function () { win.__bgmPlayed = true; return Promise.resolve(); };
-      win.HTMLMediaElement.prototype.pause = function () { win.__bgmPlayed = false; };
+      win.HTMLMediaElement.prototype.play = function () {
+        (win.__mediaPlays = win.__mediaPlays || []).push(this.id || this.tagName);
+        if (this.id === 'bgm') win.__bgmPlayed = true;
+        try { Object.defineProperty(this, 'paused', { value: false, writable: true, configurable: true }); } catch (e) {}
+        return Promise.resolve();
+      };
+      win.HTMLMediaElement.prototype.pause = function () {
+        (win.__mediaPauses = win.__mediaPauses || []).push(this.id || this.tagName);
+        if (this.id === 'bgm') win.__bgmPlayed = false;
+        try { Object.defineProperty(this, 'paused', { value: true, writable: true, configurable: true }); } catch (e) {}
+      };
       // 기본값: 유료 흐름 검증을 위해 오픈 준비(무료 공개) 모드를 끈다 — 무료 모드는 아래 15번 블록에서 따로 검사
       win.GUMIYA_LAUNCH_CONFIG = { preLaunchFreeMode: false };
       // 기본값: 쿠키 이용 통계는 '동의' 상태로 시작하고, 동의 배너 흐름은 14번 (0-b)에서 따로 검사
@@ -194,6 +203,12 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
 
   /* ---------- 2-b. 스토리텔링 프리뷰 (자동 오픈 비활성화 → 바로 결과 카드로 이동) ---------- */
   {
+    // 실제 사용자 흐름처럼 인서트를 먼저 닫는다 — 인서트가 떠 있는 동안은 영상이 소리를 맡는다.
+    if (d.getElementById('shrineIntro') && !d.getElementById('shrineIntro').hidden) {
+      d.getElementById('shrineEnter').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+      await wait(140);
+    }
+    ok('내 사주 보기 후 BGM 재생 시작', window.__bgmPlayed === true);
     const ov = d.getElementById('storyOverlay');
     ok('유료 테마 첫 진입에 스토리 프리뷰 자동 오픈 안 함', ov && ov.hidden);
     window.__yw.openStory(false);
@@ -808,6 +823,11 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     const sdom = loadPage('index.html');
     const sw = sdom.window, sd = sw.document;
     const ov = sd.getElementById('shrineIntro');
+    const sv = sd.getElementById('shrineVideo');
+    const vPlays = () => (sw.__mediaPlays || []).filter((x) => x === 'shrineVideo').length;
+    const bPlays = () => (sw.__mediaPlays || []).filter((x) => x === 'bgm').length;
+    const vPauses = () => (sw.__mediaPauses || []).filter((x) => x === 'shrineVideo').length;
+    const bPauses = () => (sw.__mediaPauses || []).filter((x) => x === 'bgm').length;
     let opened = false;
     for (let i = 0; i < 20 && !opened; i++) { await wait(50); opened = ov && !ov.hidden; }
     ok('진입 즉시 신당 인서트 표시', opened);
@@ -817,28 +837,65 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
       sd.getElementById('shrineEnter').textContent);
     ok('2컷 선택지(주변을 둘러보기) 완전 삭제', !sd.getElementById('shrineChoice') &&
       !sd.querySelector('#shrineIntro .sc-btn') && sd.querySelectorAll('.shrine-skip').length === 0);
-    ok('오프닝 비주얼 로컬 에셋', (function () {
-      const img = sd.querySelector('.shrine-art img');
-      return img && img.getAttribute('src').indexOf('assets/') === 0;
+
+    /* 인서트 영상(v3 스토리 영상) — 요소·포스터·파일 */
+    ok('인서트 영상 요소 존재', !!sv && sv.tagName === 'VIDEO');
+    ok('영상 9:16 속성(autoplay·muted·loop·playsinline)', (function () {
+      return !!sv && sv.hasAttribute('autoplay') && sv.hasAttribute('muted') && sv.hasAttribute('loop') &&
+        sv.hasAttribute('playsinline') && sv.getAttribute('width') === '720' && sv.getAttribute('height') === '1280';
     })());
+    ok('영상 포스터 = 히어로 이미지', !!sv && sv.getAttribute('poster') === 'assets/webp/hero-gumiho.webp');
+    ok('오프닝 비주얼 로컬 에셋', (function () {
+      const img = sv && sv.querySelector('img');
+      return !!img && img.getAttribute('src').indexOf('assets/') === 0;
+    })());
+    ok('인서트 영상 파일 배치·용량(5MB 이하)', fs.existsSync(path.join(ROOT, 'assets/gumiho-story.mp4')) &&
+      fs.statSync(path.join(ROOT, 'assets/gumiho-story.mp4')).size < 5 * 1024 * 1024);
+    ok('인서트가 열리면 영상을 받아 재생', !!sv && sv.getAttribute('src') === 'assets/gumiho-story.mp4' &&
+      sv.getAttribute('preload') === 'auto' && vPlays() > 0, String(vPlays()));
+    ok('영상은 무음으로 자동 시작(자동재생 정책)', !!sv && sv.muted === true);
+    ok('인서트 동안 BGM(shrine-bgm.mp3)은 울리지 않음', bPlays() === 0, String(bPlays()));
+
     ok('진입 시 만세력 입력 폼은 숨겨져 있음', sd.getElementById('saju').hidden === true);
-    ok('진입 시 BGM 재생 시도', sw.__bgmPlayed === true);
     ok('인서트 사운드 버튼 기본 ON', sd.getElementById('shrineSound').getAttribute('aria-pressed') === 'true' &&
       sd.getElementById('shrineSound').textContent.indexOf('ON') >= 0, sd.getElementById('shrineSound').textContent);
 
-    sd.getElementById('shrineEnter').dispatchEvent(new sdom.window.MouseEvent('click', { bubbles: true }));
+    /* 첫 터치(제스처) → 자동재생 차단을 풀고 영상 소리 ON */
+    sd.body.dispatchEvent(new sw.MouseEvent('pointerdown', { bubbles: true }));
+    await wait(60);
+    ok('첫 터치에 영상 소리 켜짐', sv.muted === false);
+    ok('첫 터치에도 BGM은 여전히 울리지 않음', bPlays() === 0, String(bPlays()));
+
+    /* 사운드 OFF → 영상·BGM 모두 무음 / ON → 영상 소리 복귀 */
+    sd.getElementById('shrineSound').dispatchEvent(new sw.MouseEvent('click', { bubbles: true }));
+    await wait(30);
+    ok('인서트 사운드 OFF → 영상 무음·BGM 없음', sv.muted === true && bPlays() === 0 &&
+      sw.localStorage.getItem('gumiya_sound_v1') === 'off');
+    sd.getElementById('shrineSound').dispatchEvent(new sw.MouseEvent('click', { bubbles: true }));
+    await wait(40);
+    ok('인서트 사운드 ON → 영상 소리 복귀', sv.muted === false && sw.localStorage.getItem('gumiya_sound_v1') === 'on');
+
+    const pa0 = vPauses(), bp0 = bPlays();
+    sd.getElementById('shrineEnter').dispatchEvent(new sw.MouseEvent('click', { bubbles: true }));
     await wait(140);
     ok('내 사주 보기 → 인서트 닫힘', sd.getElementById('shrineIntro').hidden);
-    ok('내 사주 보기 → BGM 재생 유지', sw.__bgmPlayed === true);
+    ok('내 사주 보기 → 영상 정지', vPauses() === pa0 + 1, String(vPauses()) + ' / ' + String(pa0));
+    ok('내 사주 보기 → BGM이 이어받는다', bPlays() > bp0 && sw.__bgmPlayed === true, String(bPlays()));
     ok('내 사주 보기 → 만세력 입력 폼 표시', sd.getElementById('saju').hidden === false);
     ok('입력 폼 부드러운 등장(calc-in)', sd.getElementById('saju').classList.contains('calc-in'));
     ok('입력 폼 제목·계산 버튼', sd.querySelector('#saju .panel-title').textContent.indexOf('내 사주 만세력 계산') >= 0 &&
       !!sd.getElementById('calcBtn') && !!sd.getElementById('birthDate'));
     ok('본 기록 저장', !!sw.localStorage.getItem('gumiya_shrine_v1'));
 
-    sd.getElementById('shrineOpenBtn').dispatchEvent(new sdom.window.MouseEvent('click', { bubbles: true }));
-    await wait(80);
+    /* '처음으로'처럼 다시 인서트를 열면 영상은 처음부터, BGM은 잠시 멈춘다 */
+    sv.currentTime = 5;
+    const pl1 = vPlays(), bp1 = bPauses(), bpp1 = bPlays();
+    sd.getElementById('shrineOpenBtn').dispatchEvent(new sw.MouseEvent('click', { bubbles: true }));
+    await wait(90);
     ok('홈 버튼으로 인서트 다시 열기', !sd.getElementById('shrineIntro').hidden);
+    ok('다시 열면 영상 처음부터 재생', vPlays() === pl1 + 1 && sv.currentTime === 0,
+      String(vPlays()) + ' / currentTime ' + String(sv.currentTime));
+    ok('다시 열면 BGM은 멈춤', bPauses() > bp1 && bPlays() === bpp1, String(bPauses()) + ' / ' + String(bpp1));
 
     // 재방문(이미 본 기록이 있어도)에도 입구 인서트는 다시 뜨고 폼은 다시 숨어 있다
     const sdom2 = loadPage('index.html', '', { gumiya_shrine_v1: '1' });
@@ -851,12 +908,17 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     await wait(500);
     ok('딥링크 진입엔 인서트 없음', sdom3.window.document.getElementById('shrineIntro').hidden);
     ok('딥링크 진입엔 결과 화면', sdom3.window.document.getElementById('view-result').classList.contains('active'));
+    ok('딥링크 진입엔 영상을 받지 않는다', (function () {
+      const dv = sdom3.window.document.getElementById('shrineVideo');
+      return !!dv && !dv.getAttribute('src') && (sdom3.window.__mediaPlays || []).indexOf('shrineVideo') < 0;
+    })());
 
     // #saju로 진입하면 인서트 없이 입력 폼이 바로 보인다
     const sdom4 = loadPage('index.html', '#saju');
     await wait(200);
     ok('#saju 진입엔 인서트 없이 입력 폼', sdom4.window.document.getElementById('shrineIntro').hidden &&
       sdom4.window.document.getElementById('saju').hidden === false);
+    ok('#saju 진입에도 영상 로드 없음', (sdom4.window.__mediaPlays || []).indexOf('shrineVideo') < 0);
 
     // 추적 파라미터만 붙은 주소는 딥링크가 아니므로 인서트가 그대로 뜬다
     const sdom5 = loadPage('index.html', '?utm_source=newsletter');
