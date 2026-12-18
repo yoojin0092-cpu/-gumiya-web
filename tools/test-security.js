@@ -45,7 +45,7 @@ ok('입력 폼에 개인정보처리방침 링크', index.indexOf('consentNotice
 ok('입력 폼에 이용약관 링크', index.indexOf('terms.html') >= 0 && /동의|확인/.test(index.slice(index.indexOf('id="consentNotice"'), index.indexOf('id="consentNotice"') + 500)));
 ok('모든 HTML 페이지 Referrer-Policy meta', ['index.html', 'privacy.html', 'terms.html', 'columns.html', '404.html'].every((f) => read(f).indexOf('name="referrer" content="no-referrer"') >= 0));
 
-// 인라인 실행 스크립트 0 (CSP script-src 'self' 와 일치)
+// 인라인 실행 스크립트 0 (CSP script-src 'self' 와 일치) — JSON-LD 등 데이터 블록은 실행되지 않아 제외
 function walk(dir, out) {
   fs.readdirSync(dir, { withFileTypes: true }).forEach((e) => {
     const p = path.join(dir, e.name);
@@ -55,7 +55,8 @@ function walk(dir, out) {
 }
 const htmls = walk(ROOT, []);
 const crypto = require('crypto');
-let inlineScripts = 0, unhashed = [];
+const JS_TYPES = ['', 'text/javascript', 'application/javascript', 'module', 'text/ecmascript', 'application/ecmascript'];
+let inlineScripts = 0, unhashed = [], dataBlocks = 0;
 htmls.forEach((f) => {
   let s = fs.readFileSync(f, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
   const re = /<script([^>]*)>([\s\S]*?)<\/script>/gi; let m;
@@ -63,12 +64,16 @@ htmls.forEach((f) => {
     const attrs = m[1] || '', body = m[2] || '';
     if (/src=/.test(attrs)) continue;
     if (!body.trim()) continue;
+    const type = ((attrs.match(/type="([^"]*)"/) || [])[1] || '').trim().toLowerCase();
+    if (JS_TYPES.indexOf(type) < 0) { dataBlocks++; continue; }
     inlineScripts++;
     const hash = crypto.createHash('sha256').update(body, 'utf8').digest('base64');
     if (headers.indexOf("'sha256-" + hash + "'") < 0) unhashed.push(path.relative(ROOT, f));
   }
 });
-ok('모든 인라인 스크립트가 CSP 해시로 허용', inlineScripts > 0 && unhashed.length === 0, inlineScripts + ' / ' + unhashed.join(', '));
+ok('실행되는 인라인 스크립트가 모두 CSP 해시로 허용', inlineScripts > 0 && unhashed.length === 0, inlineScripts + ' / ' + unhashed.join(', '));
+ok('JSON-LD 등 데이터 블록은 CSP 해시 대상 제외', dataBlocks >= 25 && (headers.match(/'sha256-/g) || []).length <= inlineScripts + 2,
+  dataBlocks + ' / ' + (headers.match(/'sha256-/g) || []).length);
 ok('인라인 이벤트 핸들러(onclick 등) 없음', !/\son(?:click|load|error|input|change|submit)=/i.test(htmls.map((f) => fs.readFileSync(f, 'utf8')).join('\n')));
 
 // 맛보기 티저 전환 — 옛 '유료 1장 무료' 안내 제거·잠금 가드 확인

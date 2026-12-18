@@ -1,8 +1,9 @@
 /**
  * CSP 인라인 스크립트 SHA-256 해시 재생성
- *  - HTML 의 모든 인라인 <script> 본문(주석 제외)에서 해시를 계산해
+ *  - HTML 의 인라인 <script> 중 **실행되는 것**(type 없음 또는 JavaScript MIME)만 계산해
  *    _headers 의 Content-Security-Policy script-src 에 있는 'sha256-...' 목록을 교체한다.
- *  - JSON-LD(type="application/ld+json")도 함께 포함한다. tools/test-security.js 와 같은 규칙.
+ *  - JSON-LD(type="application/ld+json") 같은 데이터 블록은 실행되지 않으므로 CSP 해시 대상이 아니다.
+ *    (수십 장의 JSON-LD 해시를 넣으면 헤더가 길어져 호스팅이 헤더를 통째로 버릴 수 있다.)
  * 실행: node tools/csp-hash.js           (미리보기)
  *      node tools/csp-hash.js --write    (_headers 갱신)
  */
@@ -24,6 +25,8 @@ function walk(dir, out) {
   return out;
 }
 
+const JS_TYPES = ['', 'text/javascript', 'application/javascript', 'module', 'text/ecmascript', 'application/ecmascript'];
+
 const hashes = new Set();
 const files = walk(ROOT, []);
 files.forEach((f) => {
@@ -35,6 +38,8 @@ files.forEach((f) => {
     const body = m[2] || '';
     if (/src=/.test(attrs)) continue;
     if (!body.trim()) continue;
+    const type = ((attrs.match(/type="([^"]*)"/) || [])[1] || '').trim().toLowerCase();
+    if (JS_TYPES.indexOf(type) < 0) continue; // JSON-LD 등 데이터 블록은 실행되지 않음
     hashes.add('sha256-' + crypto.createHash('sha256').update(body, 'utf8').digest('base64'));
   }
 });
