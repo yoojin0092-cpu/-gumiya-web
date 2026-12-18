@@ -1853,6 +1853,9 @@ body.pay-open { overflow: hidden; }
   animation: shrineIn 0.6s ease both;
 }
 @keyframes shrineIn { from { opacity: 0; } to { opacity: 1; } }
+@media (min-width: 700px) {
+  .shrine { padding: 22px; }
+}
 /* 9:16 스토리 영상 카드 — 세로 화면은 높이에 맞춰 크게, 넓은 화면은 카드 한 장으로 담는다 */
 .shrine-card {
   position: relative;
@@ -1892,31 +1895,6 @@ body.pay-open { overflow: hidden; }
 }
 .shrine-video::-webkit-media-controls,
 .shrine-video::-webkit-media-controls-start-playback-button { display: none !important; }
-.shrine-fog {
-  position: absolute;
-  inset: -20%;
-  pointer-events: none;
-  mix-blend-mode: screen;
-  opacity: 0.5;
-}
-.fog-a {
-  background: radial-gradient(closest-side at 30% 65%, rgba(255, 46, 99, 0.14), transparent 70%),
-              radial-gradient(closest-side at 70% 40%, rgba(160, 170, 220, 0.12), transparent 72%);
-  animation: fogDrift 26s ease-in-out infinite alternate;
-}
-.fog-b {
-  background: radial-gradient(closest-side at 60% 80%, rgba(229, 184, 105, 0.12), transparent 70%),
-              radial-gradient(closest-side at 20% 30%, rgba(120, 140, 200, 0.1), transparent 70%);
-  animation: fogDrift2 34s ease-in-out infinite alternate;
-}
-@keyframes fogDrift {
-  0% { transform: translate3d(-6%, 4%, 0) scale(1.05); }
-  100% { transform: translate3d(8%, -6%, 0) scale(1.18); }
-}
-@keyframes fogDrift2 {
-  0% { transform: translate3d(5%, -3%, 0) scale(1.1); }
-  100% { transform: translate3d(-7%, 6%, 0) scale(1.02); }
-}
 .shrine-glow {
   position: absolute;
   left: 50%;
@@ -1926,13 +1904,14 @@ body.pay-open { overflow: hidden; }
   margin: -39vmin 0 0 -39vmin;
   border-radius: 50%;
   background: radial-gradient(closest-side, rgba(255, 46, 99, 0.34), transparent 72%);
-  filter: blur(28px);
+  filter: blur(24px);
   animation: shrineGlow 5.4s ease-in-out infinite;
   pointer-events: none;
 }
+/* 불투명도만 바꾼다 — 큰 블러 레이어를 매 프레임 다시 그리지 않는다 */
 @keyframes shrineGlow {
-  0%, 100% { opacity: 0.35; transform: scale(0.92); }
-  50% { opacity: 0.72; transform: scale(1.06); }
+  0%, 100% { opacity: 0.42; }
+  50% { opacity: 0.78; }
 }
 .shrine-vignette {
   position: absolute;
@@ -2010,7 +1989,7 @@ body.pay-open { overflow: hidden; }
   .md-lists { grid-template-columns: 1fr 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sig-aurora, .fog-a, .fog-b, .shrine-glow, .shrine-enter { animation: none !important; }
+  .sig-aurora, .shrine-glow, .shrine-enter { animation: none !important; }
   .shrine-kicker, .shrine-line, .shrine-sub, .shrine-foot, #saju.calc-in { animation: none !important; }
   .story-art img, .story-orb, .story-scroll-cue, .story-copy { animation: none !important; }
   .story-beat { transition: none !important; filter: none !important; transform: none !important; opacity: .7 !important; }
