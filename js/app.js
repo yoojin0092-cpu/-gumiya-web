@@ -1599,7 +1599,7 @@
   function skipShrineInsert() {
     try {
       var q = new URLSearchParams(location.search);
-      if (q.get('d') || q.get('id') || q.get('restore')) return true;
+      if (q.get('d') || q.get('id') || q.get('restore') || themeFromQuery()) return true;
     } catch (e) {}
     var h = (location.hash || '').replace('#', '');
     if (h && h !== 'home') return true;
@@ -3276,6 +3276,9 @@
   function openTheme(id) {
     var theme = C.themes.filter(function (t) { return t.id === id; })[0];
     if (!theme) return;
+    var note = $('themePick');
+    if (note && state.theme && state.theme.id !== theme.id) note.hidden = true;
+    highlightThemeCard(theme.id);
     var row = $('partnerRow');
     if (row) row.hidden = !theme.partner;
     if (!state.saju) {
@@ -3555,10 +3558,50 @@
     if (yn) yn.textContent = new Date().getFullYear();
   }
 
-  /* ---------------- 딥링크 ---------------- */
+  /* ---------------- 딥링크 · ?theme= 링크 허브 프리셋 ---------------- */
+  // /go 링크 허브가 넘기는 테마 키. 실제 테마 ID(C.themes[].id)를 먼저 찾고,
+  // 흔히 쓰기 쉬운 별칭 몇 개만 같은 뜻의 테마로 이어 준다. 모르는 값은 조용히 무시한다.
+  var THEME_ALIASES = {
+    love: 'skinship', couple: 'compat', match: 'compat', compatibility: 'compat',
+    money: 'wealth', fortune: 'wealth', newyear: 'seun', samjae: 'seun', mbti: 'today'
+  };
+
+  function themeFromQuery() {
+    var raw = '';
+    try { raw = String(new URLSearchParams(location.search).get('theme') || '').trim().toLowerCase(); } catch (e) { return null; }
+    if (!raw) return null;
+    var key = THEME_ALIASES[raw] || raw;
+    return C.themes.filter(function (t) { return t.id === key; })[0] || null;
+  }
+
+  function highlightThemeCard(id) {
+    var cards = document.querySelectorAll('[data-theme]');
+    for (var i = 0; i < cards.length; i++) {
+      cards[i].classList.toggle('theme-picked', cards[i].getAttribute('data-theme') === id);
+    }
+  }
+
+  /** ?theme=테마ID 로 들어오면 신당 인서트를 건너뛰고 그 테마를 선택한 채 입력 폼을 연다 */
+  function applyThemeQuery(theme) {
+    state.theme = theme;
+    var row = $('partnerRow');
+    if (row) row.hidden = !theme.partner;
+    highlightThemeCard(theme.id);
+    var note = $('themePick');
+    if (note) {
+      note.hidden = false;
+      note.innerHTML = '<b>선택한 테마</b> ' + esc(theme.title) + ' <span>' + esc(theme.sub) + '</span>';
+    }
+    trackEvent('theme_preset', { theme_id: theme.id, is_free: !isPaidTheme(theme) });
+    showView('home');
+    revealCalc(true);
+    toast('선택한 테마 · ' + theme.title);
+  }
+
   function fromQuery() {
     var q = new URLSearchParams(location.search);
     var d = q.get('d'), t = q.get('t'), g = q.get('g'), id = q.get('id');
+    var picked = themeFromQuery();
     if (g) setGender(g);
     if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) $('birthDate').value = d;
     if (t === 'u') {
@@ -3567,8 +3610,11 @@
     } else if (t && /^\d{2}:\d{2}$/.test(t)) {
       $('birthTime').value = t;
     }
-    if (!d) return;
-    var theme = C.themes.filter(function (x) { return x.id === id; })[0] || C.themes[0];
+    if (!d) {
+      if (picked) applyThemeQuery(picked);
+      return;
+    }
+    var theme = C.themes.filter(function (x) { return x.id === id; })[0] || picked || C.themes[0];
     var row = $('partnerRow');
     if (row) row.hidden = !theme.partner;
     run(theme, true);

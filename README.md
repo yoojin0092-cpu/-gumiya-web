@@ -12,12 +12,14 @@
 ```
 gumiya-web.zip 을 풀면 (루트에 바로 파일이 놓입니다)
 ├── index.html                  홈 + 만세력 계산기 + 결과(오늘의 기운 무료 5장 / 유료 테마 맛보기 티저·잠금) + 보관함
+├── go.html                     /go 링크 허브 (인스타·유튜브 프로필 링크 1개용 — 인기 테마 5종 배너 + 홈 + 문의)
 ├── columns.html                사주 칼럼 목록
 ├── columns/                    칼럼 25편 (ilju-basics … 25-manseryeok-reading-guide)
 ├── privacy.html                개인정보처리방침 (AI·결제 처리 포함)
 ├── terms.html                  이용약관 (제5조 유료 콘텐츠·환불 규정)
 ├── 404.html · robots.txt · sitemap.xml
 ├── css/style.css               디자인 시스템 (다크 #0b0b0f / 포인트 #ff2e63 / 금빛 #e5b869)
+├── css/go.css                  /go 링크 허브 전용 스타일 (모바일 480px 중앙 정렬·다크 럭셔리)
 ├── js/
 │   ├── vsop87-data.js          VSOP87D 지구 궤도 급수
 │   ├── jeolgi-table.js         24절기 입기 시각 표 1940~2035 (한국표준시)
@@ -83,6 +85,13 @@ gumiya-web.zip 을 풀면 (루트에 바로 파일이 놓입니다)
 그동안 `내 사주 만세력 계산` 입력 폼(`#saju`)은 숨겨 두었다가, 인서트의 `내 사주 보기` 버튼을 누르면 영상이 멈추고 인서트가 닫히며 입력 폼이 부드럽게 떠오릅니다(`revealCalc`, `calc-in` 애니메이션).
 홈 히어로의 `구미호 신당으로 입장하기`, 결과 하단 `처음으로`로도 다시 열 수 있습니다 — 이때는 이미 사용자 제스처이므로 게이트 없이 곧바로 0초부터 소리와 함께 재생합니다. 딥링크(`?d=…&id=…&restore=…`)·`#saju`·`#result`로 바로 들어오거나 이미 계산된 결과가 있으면 인서트 없이 폼·결과가 그대로 보이고, 이때는 영상 파일을 받지 않습니다(`data-src` → 인서트를 열 때만 `src`로 옮김).
 열람 기록은 `localStorage`의 `gumiya_shrine_v1`에 남기며, 영상·BGM·이미지 모두 `assets/` 안의 로컬 파일입니다(외부 URL 없음).
+
+### `/go` 링크 허브와 `?theme=` 테마 프리셋
+
+- `go.html`은 인스타그램·유튜브 프로필 링크 1개(`https://gumiya-web.pages.dev/go`)에 연결하는 모바일 링크 허브입니다. 상단 원형 구미호 아이콘 + `구미야 · GUMIYA` + 소개 문구, `🦊 구미야 홈페이지 바로가기`(`/`), 인기 테마 큰 비주얼 배너 5종(속궁합·커플 궁합 → `/?theme=skinship`, 재회운 → `/?theme=reunion`, 2027 정미년 신년운세·삼재띠 → `/?theme=seun`, 재물운 → `/?theme=wealth`, 오늘의 기운·사주×MBTI → `/?theme=today`), `🚨 오류 · 제휴 문의하기`(`mailto:yoojin0092@gmail.com`)와 예비창업 무료 체험 안내가 들어 있습니다. 커플 궁합(`/?theme=compat`)·테마별 칼럼으로 이어지는 작은 보조 링크도 함께 둡니다.
+- `js/app.js`의 `fromQuery()`는 `?theme=<테마ID>`를 읽어(`themeFromQuery()`) 해당 테마를 선택한 채로 신당 인서트를 건너뛰고 입력 폼을 엽니다(`applyThemeQuery()`). `#themePick` 안내 배지와 카드 강조(`.theme-picked`), 상대방 생년월일 칸(`partnerRow`)까지 맞춰 두고, 생년월일을 넣고 제출하면 그 테마로 풀이합니다. `?d=…&theme=…`처럼 딥링크와 함께 오면 `theme`가 우선하며, 실제 테마 ID가 아닌 값은 조용히 무시합니다(흔한 별칭 `love→skinship`, `match→compat`, `money→wealth`, `newyear→seun`, `mbti→today`만 매핑).
+- 링크 허브는 `sitemap.xml`과 30개 HTML 페이지 검사(test-security·test-assets·test-site)에 포함되며, 인라인 스크립트가 없어 CSP 해시도 늘지 않습니다(CSP 헤더 1,275자 유지).
+
 
 ### 배경음악(BGM) — 기본 ON, 인서트에서는 영상 소리
 
@@ -346,7 +355,7 @@ window.GUMIYA_ANALYTICS_CONFIG = window.GUMIYA_ANALYTICS_CONFIG || {
   - 동의 전에 쌓인 이벤트는 로컬 큐에만 남기고 **나중에 몰아서 보내지 않습니다**(동의 전 데이터 전송 금지).
 - 측정 ID가 비어 있거나 `G-` 형식이 아니면 **네트워크 요청을 전혀 보내지 않습니다**(로컬·미니앱·테스트 안전, 콘솔 오류 0).
 - 켜지면 `https://www.googletagmanager.com/gtag/js?id=…` 를 동적으로 불러오고 `gtag('config', id, { anonymize_ip: true })` 로 초기화합니다.
-- 29개 HTML 페이지(`index.html`·`columns.html`·`columns/*.html` 25편·`terms.html`·`privacy.html`) 전부에 `js/analytics.js`(칼럼은 `../js/analytics.js`)가 들어 있습니다.
+- 30개 HTML 페이지(`index.html`·`go.html`·`columns.html`·`columns/*.html` 25편·`terms.html`·`privacy.html`) 전부에 `js/analytics.js`(칼럼은 `../js/analytics.js`)가 들어 있습니다.
 - 브라우저의 Do Not Track · Global Privacy Control 신호가 있으면 동의와 무관하게 수집하지 않습니다(`respectDoNotTrack: false` 로 끌 수 있음).
 
 **3) 수집하는 퍼널 이벤트**
@@ -360,6 +369,7 @@ window.GUMIYA_ANALYTICS_CONFIG = window.GUMIYA_ANALYTICS_CONFIG || {
 | `purchase_complete` | 결제 완료 | `product_id`, `theme_id`, `value`, `currency: 'KRW'`, `plan` |
 | `share_action` | 결과 카드 이미지 저장 / 링크 복사 / 결과 하단 4종 공유 박스 | `method: 'image' \| 'copy' \| 'result' \| 'site'`, `theme_id` |
 | `restore_action` | 구매 복원 시도·성공 | `method: 'code' \| 'lookup'`, `ok` |
+| `theme_preset` | `/go` 링크의 `?theme=` 테마로 진입 | `theme_id`, `is_free` |
 
 방문 페이지 수는 GA4가 자동으로 보내는 `page_view` 로 집계됩니다.
 

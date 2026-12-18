@@ -216,6 +216,21 @@ button { font-family: inherit; }
   border: 1px solid rgba(255,255,255,0.16);
 }
 .poster-tag.free { background: var(--pink); border-color: var(--pink); }
+/* /go 링크 허브 ?theme= 로 선택된 테마 강조 */
+.poster-card.theme-picked .poster-img { border-color: var(--pink); box-shadow: 0 0 0 2px var(--pink), 0 0 24px rgba(255, 46, 99, 0.35); }
+.poster-card.theme-picked .poster-img::after {
+  content: '✓ 선택됨'; position: absolute; right: 8px; top: 8px;
+  font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 6px;
+  background: var(--pink); color: #fff; box-shadow: 0 4px 12px rgba(255, 46, 99, 0.45);
+}
+.theme-card.theme-picked { border-color: var(--pink); background: var(--pink-soft); }
+.theme-pick {
+  margin: 0 0 14px; padding: 10px 12px; border-radius: 11px;
+  background: var(--pink-soft); border: 1px solid var(--pink-line);
+  font-size: 12.5px; line-height: 1.55; color: #ffd9e3;
+}
+.theme-pick b { color: var(--pink); margin-right: 6px; font-weight: 800; }
+.theme-pick span { color: var(--muted); }
 .p-title { display: block; font-size: 13.5px; font-weight: 700; margin: 0 0 2px; line-height: 1.35; }
 .p-sub { display: block; font-size: 11.5px; color: var(--muted); margin: 0 0 3px; line-height: 1.35; }
 .p-author { display: block; font-size: 11px; color: var(--muted-2); }
@@ -229,6 +244,7 @@ button { font-family: inherit; }
   color: var(--text); cursor: pointer; align-items: center;
 }
 .theme-card:hover { border-color: var(--pink-line); }
+.theme-card.theme-picked:hover { border-color: var(--pink); }
 .theme-card picture { display: block; flex: 0 0 56px; }
 .theme-card img { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; }
 .theme-card > span { display: block; min-width: 0; }

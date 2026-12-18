@@ -100,7 +100,7 @@ ok('히어로 이미지 존재·정상 크기', !!heroWebp && heroWebp.w === 640
   const ogSize = ogExists ? fs.statSync(ogFile).size : 0;
   ok('assets/og-gumiya.jpg 존재 · JPEG 1200×630', !!ogDim && ogDim.w === 1200 && ogDim.h === 630, JSON.stringify(ogDim));
   ok('og-gumiya.jpg 용량 1.5MB 이하', ogSize > 5000 && ogSize < 1.5 * 1024 * 1024, String(ogSize));
-  const htmlPages = ['index.html', 'columns.html', 'terms.html', 'privacy.html'].concat(
+  const htmlPages = ['index.html', 'go.html', 'columns.html', 'terms.html', 'privacy.html'].concat(
     fs.readdirSync(path.join(ROOT, 'columns')).filter((f) => /\.html$/.test(f)).map((f) => 'columns/' + f));
   const badOg = [], badTw = [], missingOg = [], hostMismatch = [];
   htmlPages.forEach((p) => {
@@ -119,7 +119,7 @@ ok('히어로 이미지 존재·정상 크기', !!heroWebp && heroWebp.w === 640
     if (p === 'index.html' || p === 'terms.html')
       if (!/name="twitter:image" content="https:\/\/[^"\/]+\/assets\/og-gumiya\.jpg"/.test(s)) badTw.push(p);
   });
-  ok(htmlPages.length + '개 HTML 페이지 og:image → og-gumiya.jpg 교체', htmlPages.length === 29 && missingOg.length === 0, missingOg.join(', '));
+  ok(htmlPages.length + '개 HTML 페이지 og:image → og-gumiya.jpg 교체', htmlPages.length === 30 && missingOg.length === 0, missingOg.join(', '));
   ok('og:image 호스트 = canonical 호스트', hostMismatch.length === 0, hostMismatch.join(', '));
   ok('og:image / twitter:image 에 .webp 잔존 없음', badOg.length === 0 && badTw.length === 0, badOg.concat(badTw).join(', '));
   const ogIndex = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');

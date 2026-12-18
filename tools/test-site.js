@@ -1245,7 +1245,7 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
   ok('콘솔 오류 없음', errors.length === 0, errors.slice(0, 3).join(' | '));
 
   /* ---------- 10. 링크 · 이미지 경로 ---------- */
-  const pages = ['index.html', 'columns.html', 'privacy.html', 'terms.html',
+  const pages = ['index.html', 'go.html', 'columns.html', 'privacy.html', 'terms.html',
     'columns/ilju-basics.html', 'columns/dohwa-hongyeom.html', 'columns/wealth-reading.html',
     'columns/2027-jeongmi.html', 'columns/gumiho-occult-saju.html',
     'columns/06-myeongri-ohaeng-balance.html', 'columns/07-sipseong-ten-gods-guide.html',
@@ -1259,7 +1259,7 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     'columns/22-wealth-money-saju.html', 'columns/23-true-solar-time-korea.html',
     'columns/24-yongshen-ohaeng-balance.html', 'columns/25-manseryeok-reading-guide.html'];
   const allFiles = pages.filter(p => fs.existsSync(path.join(ROOT, p)));
-  ok('29개 페이지 모두 존재', allFiles.length === pages.length);
+  ok('30개 페이지 모두 존재', allFiles.length === pages.length);
 
   const missingRefs = [];
   for (const p of allFiles) {
@@ -1733,6 +1733,84 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     ok('유료 모드 복구: 테마 카드에 첫 체험 990원', !!paidPrice && paidPrice.textContent.indexOf('첫 체험 990원') >= 0,
       paidPrice && paidPrice.textContent);
     domPaid.window.close();
+  }
+
+  /* ---------- 16. /go 링크 허브 페이지 + ?theme= 테마 프리셋 ---------- */
+  {
+    // (1) go.html 자체 — 오류 0, GA4 모듈·동의 배너, 테마 배너 5종 링크
+    const domGo = loadPage('go.html', '', null);
+    await wait(450);
+    const wg = domGo.window, dg = wg.document;
+    ok('/go 페이지 로드 오류 없음', errors.filter((x) => x.indexOf('go.html') >= 0).length === 0,
+      errors.filter((x) => x.indexOf('go.html') >= 0).slice(0, 2).join(' | '));
+    ok('/go 페이지: GA4 모듈 로드·기본 측정 ID', !!wg.GumiyaAnalytics &&
+      wg.GumiyaAnalytics.getState().enabled === true && wg.GumiyaAnalytics.getState().measurementId === 'G-QRGS64DT8Y',
+      wg.GumiyaAnalytics && JSON.stringify(wg.GumiyaAnalytics.getState()));
+    ok('/go 페이지: 테마 배너 5종이 실제 테마 ID로 연결', ['skinship', 'reunion', 'seun', 'wealth', 'today']
+      .every((id) => !!dg.querySelector('a[href="/?theme=' + id + '"]')));
+    ok('/go 페이지: 홈 바로가기·커플 궁합·문의 메일', !!dg.querySelector('a.hub-home[href="/"]') &&
+      !!dg.querySelector('a[href="/?theme=compat"]') && !!dg.querySelector('a[href^="mailto:yoojin0092@gmail.com"]'));
+    ok('/go 페이지: 이미지 5종+아바타 존재', dg.querySelectorAll('.banner-pic img').length === 5 && !!dg.querySelector('.hub-avatar img'));
+    domGo.window.close();
+
+    // (1-b) 쿠키 동의 전에는 gtag 미로드 + 동의 배너(방침 링크 privacy.html)
+    const domGoNoConsent = loadPage('go.html', '', null, (win) => { win.localStorage.removeItem('gumiya_cookie_consent'); });
+    await wait(400);
+    const wgn = domGoNoConsent.window, dgn = wgn.document;
+    const ccGo = dgn.getElementById('cookieConsent');
+    ok('/go 페이지: 동의 전 GA4 미로드·배너 표시', wgn.GumiyaAnalytics.getState().enabled === false &&
+      !!ccGo && !!ccGo.querySelector('a[href="privacy.html"]'),
+      JSON.stringify(wgn.GumiyaAnalytics.getState()));
+    domGoNoConsent.window.close();
+
+    // (2) /?theme=skinship — 신당 인서트 없이 입력 폼, 선택한 테마 안내·카드 강조·파트너 칸
+    const domT = loadPage('index.html', '?theme=skinship', { gumiya_shrine_v1: '1' });
+    await wait(500);
+    const wt = domT.window, dt = wt.document;
+    ok('?theme= 진입: 신당 인서트 건너뜀', dt.getElementById('shrineIntro').hidden === true);
+    ok('?theme= 진입: 입력 폼 바로 표시', dt.getElementById('saju').hidden === false);
+    ok('?theme= 진입: 선택한 테마 안내', dt.getElementById('themePick').hidden === false &&
+      dt.getElementById('themePick').textContent.indexOf('속궁합') >= 0, dt.getElementById('themePick').textContent);
+    ok('?theme= 진입: 해당 테마 카드 강조', !!dt.querySelector('#sectionsContainer [data-theme="skinship"].theme-picked') &&
+      dt.querySelectorAll('.theme-picked').length > 1, String(dt.querySelectorAll('.theme-picked').length));
+    ok('?theme= 진입: 파트너 입력칸 노출', dt.getElementById('partnerRow').hidden === false);
+    ok('?theme= 진입: GA4 theme_preset 기록', wt.GumiyaAnalytics.eventsOf('theme_preset')
+      .some((e) => e.params.theme_id === 'skinship' && e.params.is_free === false));
+
+    // 생년월일을 넣고 제출하면 미리 고른 테마(속궁합)로 계산된다
+    dt.getElementById('birthDate').value = '1993-10-22';
+    dt.getElementById('birthTime').value = '08:00';
+    dt.getElementById('sajuForm').dispatchEvent(new wt.Event('submit', { bubbles: true, cancelable: true }));
+    await wait(700);
+    ok('?theme= 진입: 제출 시 선택한 테마로 계산', !!wt.__yw.state.theme && wt.__yw.state.theme.id === 'skinship',
+      wt.__yw.state.theme && wt.__yw.state.theme.id);
+    ok('?theme= 진입: 결과 화면 전환', dt.getElementById('view-result').classList.contains('active'));
+    domT.window.close();
+
+    // (3) 무료 테마 today · 별칭(love→skinship) · 알 수 없는 값은 안전하게 무시
+    const domToday = loadPage('index.html', '?theme=today', { gumiya_shrine_v1: '1' });
+    await wait(350);
+    ok('?theme=today: 무료 테마 선택·파트너 칸 숨김', domToday.window.__yw.state.theme.id === 'today' &&
+      domToday.window.document.getElementById('partnerRow').hidden === true);
+    domToday.window.close();
+
+    const domAlias = loadPage('index.html', '?theme=love', { gumiya_shrine_v1: '1' });
+    await wait(350);
+    ok('?theme=love 별칭 → skinship', domAlias.window.__yw.state.theme.id === 'skinship');
+    domAlias.window.close();
+
+    const domBadTheme = loadPage('index.html', '?theme=%3Cscript%3Ewindow.__xss%3D1%3C%2Fscript%3E', { gumiya_shrine_v1: '1' });
+    await wait(300);
+    ok('?theme= 알 수 없는 값은 무시하고 인서트 표시', domBadTheme.window.__yw.state.theme === null &&
+      domBadTheme.window.document.getElementById('shrineIntro').hidden === false && !domBadTheme.window.__xss);
+    domBadTheme.window.close();
+
+    // (4) 생년월일 딥링크(?d=)와 theme 가 함께 오면 theme 로 테마를 고른다
+    const domBoth = loadPage('index.html', '?d=1993-10-22&t=08:00&g=%EC%97%AC&theme=reunion', { gumiya_shrine_v1: '1' });
+    await wait(700);
+    ok('?d=&theme= 함께: theme 우선 선택', domBoth.window.__yw.state.theme.id === 'reunion' &&
+      domBoth.window.document.getElementById('view-result').classList.contains('active'));
+    domBoth.window.close();
   }
 
   console.log('');

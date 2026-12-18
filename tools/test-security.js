@@ -43,7 +43,7 @@ const privacy = read('privacy.html');
 const index = read('index.html');
 ok('입력 폼에 개인정보처리방침 링크', index.indexOf('consentNotice') >= 0 && index.indexOf('privacy.html') >= 0);
 ok('입력 폼에 이용약관 링크', index.indexOf('terms.html') >= 0 && /동의|확인/.test(index.slice(index.indexOf('id="consentNotice"'), index.indexOf('id="consentNotice"') + 500)));
-ok('모든 HTML 페이지 Referrer-Policy meta', ['index.html', 'privacy.html', 'terms.html', 'columns.html', '404.html'].every((f) => read(f).indexOf('name="referrer" content="no-referrer"') >= 0));
+ok('모든 HTML 페이지 Referrer-Policy meta', ['index.html', 'go.html', 'privacy.html', 'terms.html', 'columns.html', '404.html'].every((f) => read(f).indexOf('name="referrer" content="no-referrer"') >= 0));
 
 // 인라인 실행 스크립트 0 (CSP script-src 'self' 와 일치) — JSON-LD 등 데이터 블록은 실행되지 않아 제외
 function walk(dir, out) {
@@ -141,7 +141,7 @@ ok('GA4 모듈이 측정 ID 없으면 무요청(no_measurement_id)·익명화 IP
 ok('GA4 모듈이 Do Not Track 존중', /doNotTrack/.test(analyticsSrc) && /globalPrivacyControl/.test(analyticsSrc));
 ok('GA4 모듈이 쿠키·저장소에서 개인정보를 읽지 않음', !/gumiya_context_v1|gumiya_unlocks_v1|gumiya_saved|document\.cookie/.test(analyticsSrc));
 
-const allPages = ['index.html', 'columns.html', 'terms.html', 'privacy.html'].concat(
+const allPages = ['index.html', 'go.html', 'columns.html', 'terms.html', 'privacy.html'].concat(
   fs.readdirSync(path.join(ROOT, 'columns')).filter((f) => /\.html$/.test(f)).map((f) => 'columns/' + f));
 const missingTag = [], dupTag = [], badPath = [];
 allPages.forEach((p) => {
@@ -152,7 +152,7 @@ allPages.forEach((p) => {
   if (tags.length > 1) dupTag.push(p);
   if (s.indexOf('<script src="' + want + '"></script>') < 0) badPath.push(p);
 });
-ok('29개 HTML 페이지 모두 analytics.js 포함', allPages.length === 29 && missingTag.length === 0, missingTag.join(', '));
+ok('30개 HTML 페이지 모두 analytics.js 포함', allPages.length === 30 && missingTag.length === 0, missingTag.join(', '));
 ok('analytics.js 상대경로 정확(' + allPages.length + '페이지)', badPath.length === 0, badPath.join(', '));
 ok('페이지당 analytics.js 1회만', dupTag.length === 0, dupTag.join(', '));
 ok('analytics.js 가 본문 마지막(</body> 직전)에 로드', allPages.every((p) => {
@@ -248,7 +248,7 @@ allPages.forEach((p) => {
 ok('모든 페이지 canonical 호스트 = ' + CANON_ORIGIN, canonBad.length === 0, canonBad.join(', '));
 const sitemap = read('sitemap.xml'), robots = read('robots.txt');
 const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-ok('sitemap URL 29개·전부 같은 호스트', locs.length === 29 && locs.every((u) => u.startsWith(CANON_ORIGIN + '/')),
+ok('sitemap URL 30개·전부 같은 호스트', locs.length === 30 && locs.every((u) => u.startsWith(CANON_ORIGIN + '/')),
   locs.length + ' / ' + locs.filter((u) => !u.startsWith(CANON_ORIGIN + '/')).slice(0, 3).join(','));
 ok('sitemap 에 신규 10편 모두 포함·중복 없음', columnFiles.every((f) => locs.some((u) => u.endsWith('/columns/' + f))) &&
   new Set(locs).size === locs.length, String(new Set(locs).size));
@@ -271,6 +271,18 @@ ok('FAQPage 질문·답이 화면에 실제로 보이는 FAQ와 일치', (() => 
     visible.indexOf(q.acceptedAnswer.text.replace(/\s+/g, ' ')) >= 0);
 })());
 ok('index.html WebApplication 스키마 유지', read('index.html').indexOf('"@type": "WebApplication"') >= 0);
+
+// 2026-12-18 /go 링크 허브 페이지 — 실제 테마 ID 5종으로 연결·canonical·홈 바로가기·문의
+const goHtml = read('go.html');
+ok('/go 링크 허브 canonical = ' + CANON_ORIGIN + '/go', goHtml.indexOf('<link rel="canonical" href="' + CANON_ORIGIN + '/go" />') >= 0);
+ok('/go 링크 허브: 실제 테마 ID 5종 배너 링크', ['skinship', 'reunion', 'seun', 'wealth', 'today'].every((id) => goHtml.indexOf('href="/?theme=' + id + '"') >= 0));
+ok('/go 링크 허브: 홈 바로가기·커플 궁합·문의 메일', goHtml.indexOf('href="/"') >= 0 &&
+  goHtml.indexOf('href="/?theme=compat"') >= 0 && goHtml.indexOf('mailto:yoojin0092@gmail.com') >= 0);
+ok('/go 링크 허브: 필수 문구', ['구미야 <span>· GUMIYA</span>', '소름 돋게 들어맞는 AI 구미호 사주 · 회원가입 없이 무료',
+  '구미야 홈페이지 바로가기', '19금 속궁합 · 커플 궁합', '헤어진 그 사람, 재회운 · 인연',
+  '2027년 정미년 신년운세 · 삼재띠', '타고난 재물운 · 돈 모이는 시기', '오늘의 기운 · 사주×MBTI',
+  '오류 · 제휴 문의하기', '예비창업 무료 체험'].every((t) => goHtml.indexOf(t) >= 0));
+ok('/go 링크 허브: sitemap 포함', locs.indexOf(CANON_ORIGIN + '/go') >= 0);
 
 console.log('');
 if (fails.length) { console.log('실패:'); fails.forEach((f) => console.log('  ✗ ' + f)); }
