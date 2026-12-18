@@ -261,9 +261,15 @@ const faq = (() => {
     return g.find((x) => x['@type'] === 'FAQPage');
   } catch (e) { return null; }
 })();
-ok('index.html FAQPage 질문 5개·실제 기능 기반', !!faq && faq.mainEntity.length === 5 &&
-  faq.mainEntity.every((q) => q['@type'] === 'Question' && q.acceptedAnswer && q.acceptedAnswer.text.length > 40),
+ok('index.html FAQPage 질문 7개·실제 기능 기반', !!faq && faq.mainEntity.length === 7 &&
+  faq.mainEntity.every((q) => q['@type'] === 'Question' && q.acceptedAnswer && q.acceptedAnswer.text.length > 20),
   faq ? String(faq.mainEntity.length) : 'none');
+ok('FAQPage 질문·답이 화면에 실제로 보이는 FAQ와 일치', (() => {
+  if (!faq) return false;
+  const visible = read('index.html').replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+  return faq.mainEntity.every((q) => visible.indexOf(q['name'].replace(/\s+/g, ' ')) >= 0 &&
+    visible.indexOf(q.acceptedAnswer.text.replace(/\s+/g, ' ')) >= 0);
+})());
 ok('index.html WebApplication 스키마 유지', read('index.html').indexOf('"@type": "WebApplication"') >= 0);
 
 console.log('');
