@@ -13,7 +13,7 @@
 gumiya-web.zip 을 풀면 (루트에 바로 파일이 놓입니다)
 ├── index.html                  홈 + 만세력 계산기 + 결과(오늘의 기운 무료 5장 / 유료 테마 맛보기 티저·잠금) + 보관함
 ├── columns.html                사주 칼럼 목록
-├── columns/                    칼럼 15편 (ilju-basics … 15-tae-ilju-lucky-habits)
+├── columns/                    칼럼 25편 (ilju-basics … 25-manseryeok-reading-guide)
 ├── privacy.html                개인정보처리방침 (AI·결제 처리 포함)
 ├── terms.html                  이용약관 (제5조 유료 콘텐츠·환불 규정)
 ├── 404.html · robots.txt · sitemap.xml
@@ -346,7 +346,7 @@ window.GUMIYA_ANALYTICS_CONFIG = window.GUMIYA_ANALYTICS_CONFIG || {
   - 동의 전에 쌓인 이벤트는 로컬 큐에만 남기고 **나중에 몰아서 보내지 않습니다**(동의 전 데이터 전송 금지).
 - 측정 ID가 비어 있거나 `G-` 형식이 아니면 **네트워크 요청을 전혀 보내지 않습니다**(로컬·미니앱·테스트 안전, 콘솔 오류 0).
 - 켜지면 `https://www.googletagmanager.com/gtag/js?id=…` 를 동적으로 불러오고 `gtag('config', id, { anonymize_ip: true })` 로 초기화합니다.
-- 19개 HTML 페이지(`index.html`·`columns.html`·`columns/*.html` 15편·`terms.html`·`privacy.html`) 전부에 `js/analytics.js`(칼럼은 `../js/analytics.js`)가 들어 있습니다.
+- 29개 HTML 페이지(`index.html`·`columns.html`·`columns/*.html` 25편·`terms.html`·`privacy.html`) 전부에 `js/analytics.js`(칼럼은 `../js/analytics.js`)가 들어 있습니다.
 - 브라우저의 Do Not Track · Global Privacy Control 신호가 있으면 동의와 무관하게 수집하지 않습니다(`respectDoNotTrack: false` 로 끌 수 있음).
 
 **3) 수집하는 퍼널 이벤트**
@@ -485,7 +485,7 @@ window.GUMIYA_ANALYTICS_CONFIG = window.GUMIYA_ANALYTICS_CONFIG || {
 ## 10. 보안 점검 결과와 남는 한계
 
 - **XSS**: `app.js`의 `innerHTML` 출력은 모두 `esc()`(작은따옴표 포함)로 이스케이프하고 `paragraphs()`도 텍스트만 `<p>`로 감쌉니다. `payment.js`의 상품 포함 목록·약관 URL도 검증/이스케이프합니다. `test-e2e-audit.js`가 입력·localStorage·URL 파라미터 XSS를 검사합니다.
-- **보안 헤더**: Cloudflare Pages용 `_headers`에 CSP, X-Frame-Options(DENY), X-Content-Type-Options(nosniff), Referrer-Policy(no-referrer), HSTS, Permissions-Policy, COOP를 설정했습니다. 모든 인라인 스크립트(JSON-LD·컬럼 필터)는 `_headers` CSP에 SHA-256 해시로 허용했습니다. AdSense 승인 후 인라인 스크립트를 활성화할 때는 CSP에 해당 도메인과 해시/nonce를 추가하세요.
+- **보안 헤더**: Cloudflare Pages용 `_headers`에 CSP, X-Frame-Options(DENY), X-Content-Type-Options(nosniff), Referrer-Policy(no-referrer), HSTS, Permissions-Policy, COOP를 설정했습니다. **실행되는** 인라인 스크립트(칼럼 필터)만 `_headers` CSP에 SHA-256 해시로 허용하고, JSON-LD는 데이터 블록이라 실행되지 않으므로 해시 목록에서 제외했습니다. 헤더 값이 길어지면(약 2.7KB) 호스팅이 `Content-Security-Policy`를 통째로 내보내지 않으므로, 인라인 스크립트를 추가하면 `node tools/csp-hash.js --write`로 해시를 다시 만들고 배포 후 응답 헤더에 CSP가 실제로 실렸는지 확인하세요. AdSense 승인 후 인라인 스크립트를 활성화할 때는 CSP에 해당 도메인과 해시/nonce를 추가하세요.
 - **AI API(`/api/interpret`)**: POST만 허용(GET 405), 같은 출처만 허용(교차 출처 403, `ALLOWED_ORIGINS` 환경변수로 예외 지정), 본문 24KB 제한, 질문 300자·상황·히스토리 길이 제한, IP별 분당 20회 레이트 리밋, PII 마스킹을 Vercel/Cloudflare 두 구현에 동일하게 적용했습니다.
 - **결제 검증(`/api/verify-payment`)**: POST만 허용, 같은 출처만 허용, 결제 상태 PAID·**상품 가격과 정확히 일치하는 금액**·KRW·`customData.themeId` 일치를 확인하고, 같은 paymentId의 재사용을 메모리에서 막습니다. 응답에는 원본 오류·스택을 노출하지 않습니다.
 - **정적 사이트의 구조적 한계(실서비스 전 보강 필요)**:
