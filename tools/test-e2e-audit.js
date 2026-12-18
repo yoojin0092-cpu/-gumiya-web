@@ -78,21 +78,31 @@ function change(win, el, value) { el.value = value; el.dispatchEvent(new win.Eve
       playing = true; return Promise.resolve();
     };
     a.pause = function () { window.__pauseCalls = (window.__pauseCalls || 0) + 1; playing = false; };
-    // 진입 직후 버튼은 기본 ON
-    ok('진입 시 사운드 버튼 기본 ON', d.getElementById('shrineSound').getAttribute('aria-pressed') === 'true' &&
+    // 진입 직후: 정지 게이트 없이 영상이 무음 자동재생 중 → 사운드 버튼은 '🔊 소리 켜기'
+    const sv = d.getElementById('shrineVideo');
+    ok('진입 즉시 정지 게이트 없이 영상 무음 자동재생', !d.getElementById('shrineGate') &&
+      sv.getAttribute('src') === 'assets/gumiho-story.mp4' && sv.muted === true && sv.hasAttribute('autoplay'));
+    ok('진입 시 사운드 버튼 = 🔊 소리 켜기', d.getElementById('shrineSound').getAttribute('aria-pressed') === 'false' &&
+      d.getElementById('shrineSound').textContent.indexOf('소리 켜기') >= 0, d.getElementById('shrineSound').textContent);
+    ok('헤더 사운드 버튼도 소리 켜기로 동기화', d.getElementById('soundBtn').getAttribute('aria-pressed') === 'false' &&
+      d.getElementById('soundBtn').textContent.indexOf('소리 켜기') >= 0);
+    // 화면 첫 터치 → 영상 소리가 켜진다
+    d.body.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true }));
+    await wait(40);
+    ok('첫 터치 → 영상 소리 켜짐·버튼 ON', sv.muted === false &&
+      d.getElementById('shrineSound').getAttribute('aria-pressed') === 'true' &&
       d.getElementById('shrineSound').textContent.indexOf('ON') >= 0, d.getElementById('shrineSound').textContent);
-    ok('헤더 사운드 버튼도 ON 동기화', d.getElementById('soundBtn').getAttribute('aria-pressed') === 'true');
-    // 자동재생 차단 → 버튼을 OFF로 꺾지 않고 ON 유지
+    // 히어로 버튼으로 다시 열기(사용자 클릭) → 소리 켠 재생
     click(window, d.getElementById('shrineOpenBtn'));
     await wait(80);
-    ok('자동재생 차단 시 사운드 버튼 ON 유지', d.getElementById('shrineSound').getAttribute('aria-pressed') === 'true' &&
+    ok('다시 열기(사용자 클릭) → 영상 소리 켠 재생·버튼 ON', sv.muted === false &&
+      d.getElementById('shrineSound').getAttribute('aria-pressed') === 'true' &&
       d.getElementById('shrineSound').textContent.indexOf('ON') >= 0, d.getElementById('shrineSound').textContent);
-    ok('자동재생 차단 시 저장 설정도 유지(off 아님)', window.localStorage.getItem('gumiya_sound_v1') !== 'off',
+    ok('저장 설정 유지(off 아님)', window.localStorage.getItem('gumiya_sound_v1') !== 'off',
       String(window.localStorage.getItem('gumiya_sound_v1')));
     // 인서트가 떠 있는 동안은 영상이 소리를 맡는다 — 첫 포인터 입력이 BGM을 깨우지 않는다
     window.__rejectPlay = false;
     const plays0 = window.__playCalls || 0;
-    const sv = d.getElementById('shrineVideo');
     d.body.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true }));
     await wait(60);
     ok('인서트 중 첫 터치는 BGM을 깨우지 않는다', (window.__playCalls || 0) === plays0 && playing === false,
