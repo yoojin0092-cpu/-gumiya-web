@@ -83,26 +83,26 @@ const OTHER_SECTIONS = ['sec-cross', 'sec-allin', 'sec-year', 'sec-month', 'sec-
       playing = true; return Promise.resolve();
     };
     a.pause = function () { window.__pauseCalls = (window.__pauseCalls || 0) + 1; playing = false; };
-    // 진입 직후: 정지 게이트 없이 영상이 무음 자동재생 중 → 사운드 버튼은 '🔊 소리 켜기'
+    // 첫 화면: 인트로 없이 바로 사주 보기 — 영상은 '구미호 신당으로 입장하기'를 눌렀을 때만 0초·소리로 재생
     const sv = d.getElementById('shrineVideo');
-    ok('진입 즉시 정지 게이트 없이 영상 무음 자동재생', !d.getElementById('shrineGate') &&
-      sv.getAttribute('src') === 'assets/gumiho-story.mp4' && sv.muted === true && sv.hasAttribute('autoplay'));
-    ok('진입 즉시 포스터 인트로 표시(영상보다 먼저 보이는 <img>)', !d.getElementById('shrineIntro').hidden &&
+    ok('첫 화면: 인트로 없이 사주 보기 입력 화면', d.getElementById('shrineIntro').hidden === true &&
+      d.getElementById('saju').hidden === false && !d.getElementById('shrineGate'));
+    ok('첫 화면: 인트로 영상 미로드(data-src만)', !sv.getAttribute('src') &&
+      sv.getAttribute('data-src') === 'assets/gumiho-story.mp4' && !sv.hasAttribute('autoplay'));
+    ok('첫 화면 포스터 이미지 존재(영상보다 먼저 보이는 <img>)',
       !!d.getElementById('shrinePoster') && d.getElementById('shrinePoster').getAttribute('src') === 'assets/webp/hero-gumiho.webp');
-    ok('진입 시 사운드 버튼 = 🔊 소리 켜기', d.getElementById('shrineSound').getAttribute('aria-pressed') === 'false' &&
-      d.getElementById('shrineSound').textContent.indexOf('소리 켜기') >= 0, d.getElementById('shrineSound').textContent);
-    ok('헤더 사운드 버튼도 소리 켜기로 동기화', d.getElementById('soundBtn').getAttribute('aria-pressed') === 'false' &&
-      d.getElementById('soundBtn').textContent.indexOf('소리 켜기') >= 0);
-    // 화면 첫 터치 → 영상 소리가 켜진다
-    d.body.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true }));
-    await wait(40);
-    ok('첫 터치 → 영상 소리 켜짐·버튼 ON', sv.muted === false &&
-      d.getElementById('shrineSound').getAttribute('aria-pressed') === 'true' &&
+    ok('첫 화면 사운드 버튼 = 🔊 사운드 ON', d.getElementById('shrineSound').getAttribute('aria-pressed') === 'true' &&
       d.getElementById('shrineSound').textContent.indexOf('ON') >= 0, d.getElementById('shrineSound').textContent);
-    // 히어로 버튼으로 다시 열기(사용자 클릭) → 소리 켠 재생
+    ok('헤더 사운드 버튼도 ON으로 동기화', d.getElementById('soundBtn').getAttribute('aria-pressed') === 'true' &&
+      d.getElementById('soundBtn').textContent.indexOf('ON') >= 0);
+    // '구미호 신당으로 입장하기' 클릭 → 인트로 열림 + 0초·소리 100% 재생
     click(window, d.getElementById('shrineOpenBtn'));
     await wait(80);
-    ok('다시 열기(사용자 클릭) → 영상 소리 켠 재생·버튼 ON', sv.muted === false &&
+    ok('입장하기 클릭 → 인트로 열림·영상 0초·소리 재생', d.getElementById('shrineIntro').hidden === false &&
+      sv.getAttribute('src') === 'assets/gumiho-story.mp4' && sv.muted === false && sv.currentTime === 0 &&
+      d.getElementById('shrineArt').classList.contains('is-video-ready'),
+      'muted ' + String(sv.muted) + ' / t ' + String(sv.currentTime));
+    ok('인트로 사운드 버튼 = 🔊 사운드 ON',
       d.getElementById('shrineSound').getAttribute('aria-pressed') === 'true' &&
       d.getElementById('shrineSound').textContent.indexOf('ON') >= 0, d.getElementById('shrineSound').textContent);
     ok('저장 설정 유지(off 아님)', window.localStorage.getItem('gumiya_sound_v1') !== 'off',
@@ -112,9 +112,9 @@ const OTHER_SECTIONS = ['sec-cross', 'sec-allin', 'sec-year', 'sec-month', 'sec-
     const plays0 = window.__playCalls || 0;
     d.body.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true }));
     await wait(60);
-    ok('인서트 중 첫 터치는 BGM을 깨우지 않는다', (window.__playCalls || 0) === plays0 && playing === false,
+    ok('인트로 중 첫 터치는 BGM을 깨우지 않는다', (window.__playCalls || 0) === plays0 && playing === false,
       String(window.__playCalls));
-    ok('인서트 영상이 소리를 맡는다', !!sv && sv.getAttribute('src') === 'assets/gumiho-story.mp4');
+    ok('인트로 영상이 소리를 맡는다', !!sv && sv.getAttribute('src') === 'assets/gumiho-story.mp4');
 
     click(window, d.getElementById('shrineSound'));
     ok('사운드 끄기 → OFF·저장 off', d.getElementById('shrineSound').getAttribute('aria-pressed') === 'false' &&
@@ -168,23 +168,18 @@ const OTHER_SECTIONS = ['sec-cross', 'sec-allin', 'sec-year', 'sec-month', 'sec-
   };
   ok('초기 로드 오류 0', errors.filter((x) => x.indexOf('index.html') >= 0).length === 0, errors.join(' | '));
 
-  // 2-1. 첫 화면 인트로 → '내 사주 보기' → 만세력 입력 폼
-  ok('진입 즉시 인트로가 열려 있음', d.getElementById('shrineIntro').hidden === false);
+  // 2-1. 첫 화면 = 만세력 입력 폼(인트로는 버튼으로만 열린다)
+  ok('진입 즉시 사주 보기 입력 화면(인트로 숨김)', d.getElementById('shrineIntro').hidden === true &&
+    d.getElementById('saju').hidden === false && d.getElementById('view-home').classList.contains('active'));
   ok('인트로 CTA = 내 사주 보기', d.getElementById('shrineEnter').textContent.trim() === '내 사주 보기',
     d.getElementById('shrineEnter').textContent);
   ok('인트로 건너뛰기 버튼 1개(2컷 선택지 없음)', !!d.getElementById('shrineSkip') && !d.getElementById('shrineChoice') &&
     d.querySelectorAll('.shrine-skip').length === 1);
-  ok('입력 폼은 처음엔 숨김', d.getElementById('saju').hidden === true);
+  ok('첫 화면부터 입력 폼 표시·BGM 재생', d.getElementById('saju').hidden === false && window.__bgmPlayed === true);
   ok('입력 폼에 뺀 항목 없음(닉네임·혈액형·직업·고민·타로)', REMOVED_IDS.every((id) => !d.getElementById(id)) &&
     !/닉네임|혈액형|현재 직업|가장 궁금한|타로/.test(d.getElementById('sajuForm').textContent));
   ok('출생지 = 나라 선택 · 기본 대한민국', d.getElementById('birthCity').value === 'kr' &&
     d.getElementById('birthCity').options.length >= 8 && d.getElementById('birthCity').options[0].textContent.indexOf('대한민국') >= 0);
-  click(window, d.getElementById('shrineEnter'));
-  await wait(40);
-  ok('내 사주 보기 → 오프닝 닫힘', d.getElementById('shrineIntro').hidden === true);
-  ok('내 사주 보기 → 입력 폼 표시', d.getElementById('saju').hidden === false &&
-    d.getElementById('saju').classList.contains('calc-in'));
-  ok('내 사주 보기 → BGM 재생', window.__bgmPlayed === true);
 
   // 2-2. 폼 입력 + 음력/윤달 전환 + 나라 변경 + 선택 정보
   change(window, d.getElementById('birthDate'), '1993-10-22');
@@ -224,11 +219,11 @@ const OTHER_SECTIONS = ['sec-cross', 'sec-allin', 'sec-year', 'sec-month', 'sec-
   await wait(250);
   ok('출생지 대한민국 → 경도 보정 -32분으로 되돌림', window.__yw.state.saju && window.__yw.state.saju.flags.longitudeMin === -32);
 
-  // 2-3. 스토리 프리뷰는 자동으로 열리지 않고, 버튼으로 열면 '손님' 인트로
+  // 2-3. 스토리 프리뷰는 자동으로 열리지 않고, __yw.openStory 로 열면 '손님' 인트로
   ok('유료 테마 진입 시 스토리 프리뷰 자동 오픈 안 함', d.getElementById('storyOverlay').hidden === true);
-  click(window, d.getElementById('storyOpenBtn'));
+  window.__yw.openStory(false);
   await wait(80);
-  ok('구미호 이야기 버튼 → 스토리 프리뷰', d.getElementById('storyOverlay').hidden === false &&
+  ok('스토리 프리뷰 열기 → 손님 인트로', d.getElementById('storyOverlay').hidden === false &&
     d.getElementById('storyTitle').textContent === '손님, 오셨어요', d.getElementById('storyTitle').textContent);
   click(window, d.getElementById('storyClose'));
   await wait(40);

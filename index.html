@@ -33,8 +33,8 @@
 <link rel="preload" as="image" href="assets/webp/hero-gumiho.webp" />
 <link rel="stylesheet" href="css/style.css" />
 
-<!-- 진입 방식 표시: 딥링크(?d=·?id=·?restore=)·테마 진입(?theme=)·다른 화면(#saju 등)이면
-     첫 페인트부터 인트로 오버레이를 숨긴다(깜빡임 방지). 일반 / 진입에서는 인트로가 HTML에 그대로 보인다. -->
+<!-- 진입 방식 표시(호환용): 딥링크(?d=·?id=·?restore=)·테마 진입(?theme=)·다른 화면(#saju 등)이면
+     html.skip-intro 클래스를 붙인다. 인트로는 이제 기본 hidden 이라 일반 진입·딥링크 모두 첫 화면이 바로 사주 보기 화면이다. -->
 <script>
 (function(){try{var q=new URLSearchParams(location.search);var h=(location.hash||'').replace('#','');if(q.get('d')||q.get('id')||q.get('restore')||q.get('theme')||(h&&h!=='home'))document.documentElement.classList.add('skip-intro');}catch(e){}})();
 </script>
@@ -401,20 +401,23 @@
 </div>
 
 <!-- ================= 구미호 신당 입장 오프닝 ================= -->
-<!-- 인트로는 HTML에 정적으로 들어 있어 자바스크립트·영상 없이도 첫 페인트부터 바로 보인다.
-     (인스타 인앱 브라우저·저전력 모드처럼 자동재생이 막혀도 포스터 이미지와 문구가 그대로 뜬다.)
-     딥링크·테마 진입은 head 의 skip-intro 스크립트가 첫 페인트 전에 숨긴다. -->
-<div class="shrine" id="shrineIntro" role="dialog" aria-modal="true" aria-label="구미호 신당 입장">
+<!-- 인트로는 기본으로 숨겨 두고(hidden), 사용자가 '구미호 신당으로 입장하기'(홈)나 '구미호 이야기로 다시 보기'(결과)를
+     직접 누를 때만 연다 — 첫 진입은 곧바로 사주 보기(홈·입력 폼) 화면이다.
+     열린 뒤에는 포스터·문구가 HTML에 있어 자바스크립트·영상이 막혀도 바로 보이고, 영상은 클릭 제스처 안에서
+     0초·소리와 함께 재생된다. -->
+<div class="shrine" id="shrineIntro" hidden role="dialog" aria-modal="true" aria-label="구미호 신당 입장">
   <div class="shrine-glow" aria-hidden="true"></div>
   <div class="shrine-vignette" aria-hidden="true"></div>
 
   <div class="shrine-card">
     <div class="shrine-art" id="shrineArt">
-      <!-- 포스터 이미지가 항상 먼저 보이고, 영상은 실제 재생(playing)이 시작될 때만 포스터 위로 올라온다.
-           v3 스토리 영상(9:16, 24초)에는 BGM·대사가 함께 들어 있어 인서트 동안 shrine-bgm.mp3는 멈춘다.
-           data-src는 인트로를 실제로 열 때 붙인다 — 딥링크 진입에서는 영상을 받지 않는다. -->
+      <!-- 포스터 이미지가 먼저 보이고, 영상은 실제 재생(playing)이 시작될 때만 포스터 위로 올라온다.
+           v3 스토리 영상(9:16, 24초 · H.264 Main · faststart)에는 BGM·대사가 함께 들어 있어 인서트 동안 shrine-bgm.mp3는 멈춘다.
+           인트로를 열 때만 data-src를 src로 붙인다(첫 화면에서는 영상을 받지 않는다).
+           iOS Safari·인앱 WebView 호환 속성(muted·playsinline·webkit-playsinline·preload)을 HTML에 직접 박아 두고,
+           실제 재생은 '구미호 신당으로 입장하기' 클릭 제스처 안에서 0초·소리와 함께 play()로 시작한다. -->
       <img class="shrine-poster" id="shrinePoster" src="assets/webp/hero-gumiho.webp" alt="구미호 신당" width="720" height="1280" fetchpriority="high" decoding="async" />
-      <video id="shrineVideo" class="shrine-video" muted autoplay loop playsinline preload="none" data-src="assets/gumiho-story.mp4" width="720" height="1280" aria-hidden="true"></video>
+      <video id="shrineVideo" class="shrine-video" muted loop playsinline webkit-playsinline preload="none" data-src="assets/gumiho-story.mp4" width="720" height="1280" aria-hidden="true"></video>
     </div>
 
     <button type="button" class="shrine-skip" id="shrineSkip">건너뛰기</button>

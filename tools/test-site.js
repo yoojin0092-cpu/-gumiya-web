@@ -100,8 +100,9 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     d.getElementById('birthCity').options[0].textContent.indexOf('대한민국') >= 0 &&
     d.getElementById('birthCity').options.length >= 8, d.getElementById('birthCity').options.length + ' / ' + d.getElementById('birthCity').value);
   ok('테마별 진입 섹션은 처음엔 숨김', d.getElementById('themeEntry').hidden === true);
-  ok('신당 인트로는 HTML에 정적으로 보임(첫 페인트부터)', fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
-    .indexOf('<div class="shrine" id="shrineIntro" role="dialog"') >= 0 &&
+  ok('신당 인트로는 기본 hidden(첫 화면은 사주 보기)·포스터 이미지 존재', fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
+    .indexOf('<div class="shrine" id="shrineIntro" hidden role="dialog"') >= 0 &&
+    d.getElementById('shrineIntro').hidden === true && d.getElementById('saju').hidden === false &&
     !!d.getElementById('shrinePoster') && d.getElementById('shrinePoster').getAttribute('src') === 'assets/webp/hero-gumiho.webp');
 
   ok('오늘의 기운 배지', /^[가-힣]{2}$/.test(d.getElementById('energyBadge').textContent), d.getElementById('energyBadge').textContent);
@@ -834,7 +835,7 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     domHome.window.close();
   }
 
-  /* ---------- 8-e. 첫 화면: 정지 게이트 없이 인트로 영상 즉시 자동재생(무음) → 첫 터치·소리 버튼에 소리 켜짐 → '내 사주 보기' ---------- */
+  /* ---------- 8-e. 첫 화면은 곧바로 사주 보기 · 인트로는 버튼을 눌렀을 때만(0초·소리 100%) · iOS 즉시재생 대응 ---------- */
   {
     const sdom = loadPage('index.html');
     const sw = sdom.window, sd = sw.document;
@@ -845,28 +846,36 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     const vPauses = () => (sw.__mediaPauses || []).filter((x) => x === 'shrineVideo').length;
     const bPauses = () => (sw.__mediaPauses || []).filter((x) => x === 'bgm').length;
     const clickEl = (el) => el.dispatchEvent(new sw.MouseEvent('click', { bubbles: true, cancelable: true }));
-    let opened = false;
-    for (let i = 0; i < 20 && !opened; i++) { await wait(50); opened = ov && !ov.hidden; }
-    ok('진입 즉시 신당 인서트 표시', opened);
+    await wait(300);
 
-    /* ---- 정지 게이트 완전 제거 · 진입 즉시 자동재생 ---- */
-    ok('정지 게이트(#shrineGate) 완전히 제거', !sd.getElementById('shrineGate') && !sd.getElementById('shrineGateBtn') &&
+    /* ---- 첫 진입: 인트로 없이 바로 사주 보기(홈·입력 폼) ---- */
+    ok('첫 진입: 인트로 숨김(사용자가 버튼을 누를 때만 연다)', ov.hidden === true);
+    ok('첫 진입: 바로 사주 보기 입력 화면 표시', sd.getElementById('saju').hidden === false &&
+      sd.getElementById('view-home').classList.contains('active') &&
+      sd.getElementById('saju').classList.contains('calc-in'));
+    ok('첫 진입: 인트로 영상을 받지 않는다(data-src만 있고 src 없음)', sv.getAttribute('src') === null &&
+      sv.getAttribute('data-src') === 'assets/gumiho-story.mp4' && sv.getAttribute('preload') === 'none' && vPlays() === 0,
+      String(sv.getAttribute('src')) + ' / ' + String(vPlays()));
+    ok('첫 진입: 배경음악(BGM) 재생 시작', sw.__bgmPlayed === true && bPlays() >= 1, String(bPlays()));
+    ok('첫 진입: 정지 게이트(#shrineGate) 없음', !sd.getElementById('shrineGate') && !sd.getElementById('shrineGateBtn') &&
       !sd.getElementById('shrineGateChip') && !sd.getElementById('shrineQuietBtn') && !sd.querySelector('.shrine-gate'));
-    ok('입장 게이트 클래스(is-gate) 없음', !ov.classList.contains('is-gate'));
-    ok('인서트 영상 요소 존재', !!sv && sv.tagName === 'VIDEO');
-    ok('영상 속성(muted·autoplay·loop·playsinline)', !!sv && sv.hasAttribute('autoplay') &&
-      sv.hasAttribute('muted') && sv.hasAttribute('loop') && sv.hasAttribute('playsinline') &&
-      sv.getAttribute('width') === '720' && sv.getAttribute('height') === '1280');
+    ok('정적 HTML: 인트로에 hidden 속성 · 포스터 이미지 존재', (function () {
+      const raw = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+      return /<div class="shrine" id="shrineIntro" hidden role="dialog"/.test(raw) && /<img class="shrine-poster"/.test(raw);
+    })());
     ok('포스터 이미지 = 히어로 이미지(영상과 별도 <img>)', (function () {
       const p = sd.getElementById('shrinePoster');
       return !!p && p.tagName === 'IMG' && p.getAttribute('src') === 'assets/webp/hero-gumiho.webp' &&
         p.getAttribute('fetchpriority') === 'high';
     })());
-    ok('인트로는 자바스크립트·영상 없이 HTML에 그대로 보인다', sd.getElementById('shrineIntro').hasAttribute('hidden') === false &&
-      /<img class="shrine-poster"/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('영상 속성(muted·loop·playsinline·webkit-playsinline · autoplay 없음)', sv.hasAttribute('muted') &&
+      sv.hasAttribute('loop') && sv.hasAttribute('playsinline') && sv.hasAttribute('webkit-playsinline') &&
+      !sv.hasAttribute('autoplay') && sv.getAttribute('width') === '720' && sv.getAttribute('height') === '1280');
+
+    /* ---- 포스터·등불 애니메이션은 영상이 막혀도 항상 돈다 ---- */
     ok('인트로 스타일: opacity 0 진입 애니메이션 없음·포스터 상시 표시', (function () {
       const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
-      const shrineBlock = (css.match(/\.shrine \{[^}]*\}/) || [''])[0];
+      const shrineBlock = (css.match(/\.shrine \{([^}]*)\}/) || [''])[0];
       return shrineBlock.indexOf('animation') < 0 && /@keyframes shrinePosterDrift/.test(css) &&
         /\.shrine-art\.is-video-ready \.shrine-video/.test(css) &&
         /\.skip-intro \.shrine\s*\{\s*display:\s*none/.test(css);
@@ -875,186 +884,238 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
       const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
       return /\.shrine-video \{[^}]*opacity:\s*0/.test(css);
     })());
-    ok('인서트 영상 파일 배치·용량(5MB 이하)', fs.existsSync(path.join(ROOT, 'assets/gumiho-story.mp4')) &&
-      fs.statSync(path.join(ROOT, 'assets/gumiho-story.mp4')).size < 5 * 1024 * 1024);
-    ok('진입 즉시 영상을 불러와 자동재생한다', !!sv && sv.getAttribute('src') === 'assets/gumiho-story.mp4' &&
-      vPlays() === 1 && sv.paused === false, String(vPlays()) + ' / paused ' + String(sv.paused));
-    ok('첫 자동재생은 무음(muted=true)·0초부터', sv.muted === true && sv.currentTime === 0);
-    ok('인서트 동안 BGM은 울리지 않는다', bPlays() === 0, String(bPlays()));
-    ok('인서트 대사', sd.querySelector('.shrine-line').textContent.indexOf('마주할 자신이 있다면') >= 0,
+    ok('포스터에 항상 도는 줌 드리프트·등불 흔들림·글로우 숨쉬기(reduced-motion에도 유지)', (function () {
+      const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+      return /\.shrine-poster \{[\s\S]*?animation:\s*shrinePosterDrift/.test(css) &&
+        /@keyframes shrineLantern/.test(css) && /\.shrine-art::after \{[\s\S]*?animation:\s*shrineLantern/.test(css) &&
+        /@keyframes shrineGlow/.test(css) && !/prefers-reduced-motion: reduce\)\s*\{\s*\.sig-aurora,\s*\.shrine-glow/.test(css);
+    })());
+    ok('영상이 재생되면 등불 오버레이가 물러나 영상으로 덮인다', (function () {
+      const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+      return /\.shrine-art\.is-video-ready::after \{\s*opacity:\s*0/.test(css) && /\.shrine-video \{[^}]*z-index:\s*1/.test(css);
+    })());
+    ok('영상 최적화: 1.5~2.3MB·faststart(moov가 mdat보다 앞)·H.264 Main/Baseline', (function () {
+      const buf = fs.readFileSync(path.join(ROOT, 'assets/gumiho-story.mp4'));
+      const atoms = [];
+      for (let off = 0; off + 8 <= buf.length && atoms.length < 4;) {
+        const size = buf.readUInt32BE(off);
+        atoms.push(buf.toString('latin1', off + 4, off + 8));
+        if (size < 8) break;
+        off += size;
+      }
+      const avcC = buf.indexOf(Buffer.from('avcC'));
+      const profileIdc = avcC >= 0 ? buf[avcC + 5] : 0;
+      const levelIdc = avcC >= 0 ? buf[avcC + 7] : 0;
+      return buf.length >= 1500000 && buf.length <= 2350000 && atoms[0] === 'ftyp' &&
+        atoms.indexOf('moov') >= 0 && atoms.indexOf('moov') < atoms.indexOf('mdat') &&
+        (profileIdc === 66 || profileIdc === 77) && levelIdc > 0 && levelIdc <= 40;
+    })(), String(fs.statSync(path.join(ROOT, 'assets/gumiho-story.mp4')).size));
+
+    /* ---- '구미호 신당으로 입장하기' 클릭 → 인트로 열림 + 0초·소리 100% 재생 ---- */
+    ok('홈 버튼 라벨 = 구미호 신당으로 입장하기', sd.getElementById('shrineOpenBtn').textContent.trim() === '구미호 신당으로 입장하기',
+      sd.getElementById('shrineOpenBtn').textContent);
+    sv.currentTime = 7; // 중간 지점에서 눌러도 0초부터
+    const bP0 = bPauses(), bPl0 = bPlays();
+    clickEl(sd.getElementById('shrineOpenBtn'));
+    await wait(60);
+    ok('입장하기 클릭 → 인트로 열림', ov.hidden === false);
+    ok('입장하기 클릭 → 영상 로드·자동재생 1회', sv.getAttribute('src') === 'assets/gumiho-story.mp4' && vPlays() === 1 && sv.paused === false,
+      vPlays() + ' / paused ' + sv.paused);
+    ok('입장하기 클릭 → 0초부터 · 소리 켠 채(muted=false) 재생', sv.currentTime === 0 && sv.muted === false,
+      String(sv.currentTime) + ' / muted ' + String(sv.muted));
+    ok('입장하기 클릭 → 재생 시작(playing) 시 포스터 위로 영상', sd.getElementById('shrineArt').classList.contains('is-video-ready'));
+    ok('인트로 동안 BGM은 멈춘다', bPauses() > bP0 && bPlays() === bPl0, bPauses() + ' / ' + bP0 + ' / ' + bPlays() + ' / ' + bPl0);
+    ok('인트로 대사', sd.querySelector('.shrine-line').textContent.indexOf('마주할 자신이 있다면') >= 0,
       sd.querySelector('.shrine-line').textContent);
-    ok('인서트 메인 CTA = 내 사주 보기', sd.getElementById('shrineEnter').textContent.trim() === '내 사주 보기',
+    ok('인트로 메인 CTA = 내 사주 보기', sd.getElementById('shrineEnter').textContent.trim() === '내 사주 보기',
       sd.getElementById('shrineEnter').textContent);
     ok('영상 화면에 내 사주 보기·사운드 버튼이 그대로 표시', !sd.getElementById('shrineEnter').hidden &&
       !sd.getElementById('shrineSound').hidden && !sd.querySelector('.shrine-stage').hidden);
     ok('2컷 선택지 없음 · 인트로 건너뛰기 버튼 하나', !sd.getElementById('shrineChoice') &&
       !sd.querySelector('#shrineIntro .sc-btn') && sd.querySelectorAll('.shrine-skip').length === 1 &&
       sd.getElementById('shrineSkip').textContent.trim() === '건너뛰기');
-    ok('영상 재생이 시작(playing)되면 포스터 위로 올라간다', sd.getElementById('shrineArt').classList.contains('is-video-ready'));
-    ok('진입 시 만세력 입력 폼은 숨겨져 있음', sd.getElementById('saju').hidden === true);
-    ok('무음 자동재생 중 사운드 버튼 = 🔊 소리 켜기', sd.getElementById('shrineSound').textContent.indexOf('소리 켜기') >= 0 &&
-      sd.getElementById('shrineSound').getAttribute('aria-pressed') === 'false', sd.getElementById('shrineSound').textContent);
-
-    /* ---- 화면 첫 터치 → 즉시 muted=false로 소리 켜짐 ---- */
-    sd.body.dispatchEvent(new sw.MouseEvent('pointerdown', { bubbles: true }));
-    await wait(40);
-    ok('첫 터치 → 영상 소리 켜짐(muted=false)', sv.muted === false);
-    ok('첫 터치 → 영상은 계속 재생 중', sv.paused === false && vPlays() === 1, String(vPlays()));
-    ok('첫 터치 → BGM은 울리지 않는다', bPlays() === 0, String(bPlays()));
-    ok('소리 켜진 뒤 사운드 버튼 = 🔊 사운드 ON', sd.getElementById('shrineSound').textContent.indexOf('ON') >= 0 &&
+    ok('소리 켜진 재생 → 사운드 버튼 = 🔊 사운드 ON', sd.getElementById('shrineSound').textContent.indexOf('ON') >= 0 &&
       sd.getElementById('shrineSound').getAttribute('aria-pressed') === 'true', sd.getElementById('shrineSound').textContent);
 
-    /* ---- 사운드 OFF → 영상 무음 / ON → 영상 소리 복귀 ---- */
+    /* ---- 인트로 사운드 OFF → 무음 / ON → 소리 복귀 ---- */
     clickEl(sd.getElementById('shrineSound'));
     await wait(40);
-    ok('인서트 사운드 OFF → 영상 무음·BGM 없음·저장 off', sv.muted === true && bPlays() === 0 &&
-      sw.localStorage.getItem('gumiya_sound_v1') === 'off' &&
+    ok('인트로 사운드 OFF → 영상 무음·저장 off', sv.muted === true && sw.localStorage.getItem('gumiya_sound_v1') === 'off' &&
       sd.getElementById('shrineSound').textContent.indexOf('OFF') >= 0, sd.getElementById('shrineSound').textContent);
     clickEl(sd.getElementById('shrineSound'));
     await wait(50);
-    ok('인서트 사운드 ON → 영상 소리 복귀·저장 on', sv.muted === false && sw.localStorage.getItem('gumiya_sound_v1') === 'on');
+    ok('인트로 사운드 ON → 영상 소리 복귀·저장 on', sv.muted === false && sw.localStorage.getItem('gumiya_sound_v1') === 'on');
 
-    /* ---- '내 사주 보기' → 영상 정지 + BGM 전환 + 입력 폼 ---- */
+    /* ---- '내 사주 보기' → 닫고 입력 폼 + BGM 전환 ---- */
     const pa0 = vPauses(), bp0 = bPlays();
     clickEl(sd.getElementById('shrineEnter'));
     await wait(140);
-    ok('내 사주 보기 → 인서트 닫힘', sd.getElementById('shrineIntro').hidden);
-    ok('내 사주 보기 → 영상 정지', vPauses() === pa0 + 1, String(vPauses()) + ' / ' + String(pa0));
+    ok('내 사주 보기 → 인트로 닫힘·영상 정지', ov.hidden === true && vPauses() === pa0 + 1, String(vPauses()) + ' / ' + String(pa0));
     ok('내 사주 보기 → BGM이 이어받는다', bPlays() > bp0 && sw.__bgmPlayed === true, String(bPlays()));
-    ok('내 사주 보기 → 만세력 입력 폼 표시', sd.getElementById('saju').hidden === false);
-    ok('입력 폼 부드러운 등장(calc-in)', sd.getElementById('saju').classList.contains('calc-in'));
+    ok('내 사주 보기 → 만세력 입력 폼 표시·부드러운 등장', sd.getElementById('saju').hidden === false &&
+      sd.getElementById('saju').classList.contains('calc-in'));
     ok('입력 폼 제목·계산 버튼', sd.querySelector('#saju .panel-title').textContent.indexOf('내 사주 만세력 계산') >= 0 &&
       !!sd.getElementById('calcBtn') && !!sd.getElementById('birthDate'));
     ok('본 기록 저장', !!sw.localStorage.getItem('gumiya_shrine_v1'));
 
-    /* ---- '처음으로'로 다시 열면 게이트 없이 0초·소리와 함께 재생 ---- */
+    /* ---- 다시 열기: 0초·소리와 함께 ---- */
     sv.currentTime = 5;
     const pl1 = vPlays(), bp1 = bPauses(), bpp1 = bPlays();
     clickEl(sd.getElementById('shrineOpenBtn'));
     await wait(90);
-    ok('홈 버튼으로 인서트 다시 열기', !sd.getElementById('shrineIntro').hidden);
-    ok('다시 열면 바로 영상', !sd.getElementById('shrineGate') && !ov.classList.contains('is-gate'));
+    ok('홈 버튼으로 인트로 다시 열기', ov.hidden === false && !sd.getElementById('shrineGate') && !ov.classList.contains('is-gate'));
     ok('다시 열면 영상 처음부터 소리와 함께', vPlays() === pl1 + 1 && sv.currentTime === 0 && sv.muted === false,
       String(vPlays()) + ' / currentTime ' + String(sv.currentTime) + ' / muted ' + String(sv.muted));
-    ok('다시 열면 BGM은 멈춤', bPauses() > bp1 && bPlays() === bpp1, String(bPauses()) + ' / ' + String(bpp1));
+    ok('다시 열면 BGM은 멈춤', bPauses() > bp1 && bPlays() === bpp1, bPauses() + ' / ' + bpp1);
 
-    // 재방문(이미 본 기록이 있어도)에도 인서트가 뜨고 영상이 바로 무음 자동재생된다
+    /* ---- 건너뛰기 → 인트로 닫고 홈 ---- */
+    clickEl(sd.getElementById('shrineSkip'));
+    await wait(60);
+    ok('건너뛰기 → 인트로 닫고 홈', ov.hidden === true && sd.getElementById('view-home').classList.contains('active'));
+    sdom.window.close();
+
+    /* ---- 결과 화면의 '구미호 이야기로 다시 보기' 버튼으로도 열린다 ---- */
+    const rdom = loadPage('index.html', '?d=1993-10-22&t=08:00&g=%EC%97%AC&id=reunion');
+    await wait(500);
+    {
+      const rw = rdom.window, rd = rw.document, rv = rd.getElementById('shrineVideo');
+      const rPlays = () => (rw.__mediaPlays || []).filter((x) => x === 'shrineVideo').length;
+      ok('딥링크 진입엔 인트로 없음·결과 화면', rd.getElementById('shrineIntro').hidden === true &&
+        rd.getElementById('view-result').classList.contains('active'));
+      ok('딥링크 진입엔 영상을 받지 않는다', !rv.getAttribute('src') && rPlays() === 0);
+      const sb = rd.getElementById('storyOpenBtn');
+      ok('결과 화면 버튼 = 구미호 이야기로 다시 보기(잠금 시 미리 보기)', !!sb && sb.textContent.indexOf('구미호 이야기로') >= 0, sb && sb.textContent);
+      if (sb) {
+        sb.dispatchEvent(new rw.MouseEvent('click', { bubbles: true, cancelable: true }));
+        await wait(60);
+        ok('다시보기 클릭 → 인트로 열림·0초·소리 재생', rd.getElementById('shrineIntro').hidden === false &&
+          rv.getAttribute('src') === 'assets/gumiho-story.mp4' && rPlays() === 1 && rv.currentTime === 0 && rv.muted === false,
+          rPlays() + ' / muted ' + String(rv.muted));
+        ok('다시보기 클릭 → 재생 시 포스터 위로 영상', rd.getElementById('shrineArt').classList.contains('is-video-ready'));
+        rd.getElementById('shrineSkip').dispatchEvent(new rw.MouseEvent('click', { bubbles: true, cancelable: true }));
+        await wait(40);
+        ok('건너뛰기 → 인트로 닫힘', rd.getElementById('shrineIntro').hidden === true);
+      }
+    }
+    rdom.window.close();
+
+    /* ---- 재방문·utm·#saju 진입도 첫 화면은 사주 보기 ---- */
     const sdom2 = loadPage('index.html', '', { gumiya_shrine_v1: '1' });
     await wait(300);
-    const sv2 = sdom2.window.document.getElementById('shrineVideo');
-    ok('재방문에도 인서트·영상 자동재생(무음)', !sdom2.window.document.getElementById('shrineIntro').hidden &&
-      !sdom2.window.document.getElementById('shrineGate') &&
-      (sdom2.window.__mediaPlays || []).filter((x) => x === 'shrineVideo').length === 1 &&
-      sv2.muted === true && sdom2.window.document.getElementById('saju').hidden === true);
+    ok('재방문에도 첫 화면은 사주 보기·영상 미로드', sdom2.window.document.getElementById('shrineIntro').hidden === true &&
+      sdom2.window.document.getElementById('saju').hidden === false &&
+      (sdom2.window.__mediaPlays || []).indexOf('shrineVideo') < 0);
+    sdom2.window.close();
 
-    // 딥링크(?d=...&id=...)는 결과가 바로 보이고, 입력 폼도 열려 있다
-    const sdom3 = loadPage('index.html', '?d=1993-10-22&t=08:00&g=%EC%97%AC&id=reunion');
-    await wait(500);
-    ok('딥링크 진입엔 인서트 없음', sdom3.window.document.getElementById('shrineIntro').hidden);
-    ok('딥링크 진입엔 결과 화면', sdom3.window.document.getElementById('view-result').classList.contains('active'));
-    ok('딥링크 진입엔 영상을 받지 않는다', (function () {
-      const dv = sdom3.window.document.getElementById('shrineVideo');
-      return !!dv && !dv.getAttribute('src') && (sdom3.window.__mediaPlays || []).indexOf('shrineVideo') < 0;
-    })());
-
-    // #saju로 진입하면 인서트 없이 입력 폼이 바로 보인다
     const sdom4 = loadPage('index.html', '#saju');
     await wait(200);
-    ok('#saju 진입엔 인서트 없이 입력 폼', sdom4.window.document.getElementById('shrineIntro').hidden &&
+    ok('#saju 진입엔 인트로 없이 입력 폼', sdom4.window.document.getElementById('shrineIntro').hidden &&
       sdom4.window.document.getElementById('saju').hidden === false);
     ok('#saju 진입에도 영상 로드 없음', (sdom4.window.__mediaPlays || []).indexOf('shrineVideo') < 0);
+    sdom4.window.close();
 
-    // 추적 파라미터만 붙은 주소는 딥링크가 아니므로 인서트와 영상 자동재생이 그대로 뜬다
     const sdom5 = loadPage('index.html', '?utm_source=newsletter');
     await wait(300);
-    ok('utm 파라미터만 붙은 주소엔 인서트·영상 자동재생 표시', sdom5.window.document.getElementById('shrineIntro').hidden === false &&
-      !sdom5.window.document.getElementById('shrineGate') &&
-      (sdom5.window.__mediaPlays || []).filter((x) => x === 'shrineVideo').length === 1 &&
-      sdom5.window.document.getElementById('shrineVideo').muted === true &&
-      sdom5.window.document.getElementById('saju').hidden === true);
+    ok('utm 파라미터만 붙은 주소도 사주 보기 첫 화면·영상 미로드', sdom5.window.document.getElementById('shrineIntro').hidden === true &&
+      sdom5.window.document.getElementById('saju').hidden === false &&
+      (sdom5.window.__mediaPlays || []).indexOf('shrineVideo') < 0);
+    sdom5.window.close();
 
-    // 무음 자동재생 중 사운드 버튼(🔊 소리 켜기)을 누르면 '끄기'가 아니라 소리를 켠다 — 인서트·헤더 둘 다
-    const hdom = loadPage('index.html');
-    await wait(250);
-    const hw = hdom.window, hd = hw.document, hv = hd.getElementById('shrineVideo');
-    ok('첫 진입 헤더 사운드 버튼도 🔊 소리 켜기', hd.getElementById('soundBtn').textContent.indexOf('소리 켜기') >= 0 &&
-      hd.getElementById('soundBtn').getAttribute('aria-pressed') === 'false', hd.getElementById('soundBtn').textContent);
-    hd.getElementById('soundBtn').dispatchEvent(new hw.MouseEvent('click', { bubbles: true, cancelable: true }));
-    await wait(40);
-    ok('헤더 사운드 버튼 → 끄기가 아니라 영상 소리 켜짐', hv.muted === false &&
-      hw.localStorage.getItem('gumiya_sound_v1') !== 'off' &&
-      hd.getElementById('soundBtn').textContent.indexOf('ON') >= 0 &&
-      (hw.__mediaPlays || []).indexOf('bgm') < 0, hd.getElementById('soundBtn').textContent);
-
-    // 사운드 OFF 저장 상태로 재방문하면 영상은 무음 자동재생, 첫 터치에도 소리를 켜지 않고 버튼은 OFF
+    /* ---- 사운드 OFF 저장 상태: 입장하기를 누르면 무음 재생, 버튼으로 켜면 소리 ---- */
     const mdom = loadPage('index.html', '', { gumiya_sound_v1: 'off' });
     await wait(300);
-    const mw = mdom.window, md = mw.document, mv = md.getElementById('shrineVideo');
-    ok('사운드 OFF 재방문 → 무음 자동재생·버튼 OFF', mv.muted === true &&
-      (mw.__mediaPlays || []).filter((x) => x === 'shrineVideo').length === 1 &&
-      md.getElementById('shrineSound').textContent.indexOf('OFF') >= 0 &&
-      md.getElementById('shrineSound').getAttribute('aria-pressed') === 'false');
-    md.body.dispatchEvent(new mw.MouseEvent('pointerdown', { bubbles: true }));
-    await wait(40);
-    ok('사운드 OFF 재방문 → 첫 터치에도 소리를 켜지 않는다', mv.muted === true &&
-      mw.localStorage.getItem('gumiya_sound_v1') === 'off');
-    md.getElementById('shrineSound').dispatchEvent(new mw.MouseEvent('click', { bubbles: true, cancelable: true }));
-    await wait(40);
-    ok('사운드 OFF → 버튼으로 켜면 영상 소리 켜짐', mv.muted === false && mw.localStorage.getItem('gumiya_sound_v1') === 'on');
+    {
+      const mw = mdom.window, md = mw.document, mv = md.getElementById('shrineVideo');
+      const mPlays = () => (mw.__mediaPlays || []).filter((x) => x === 'shrineVideo').length;
+      ok('사운드 OFF 첫 화면: 사운드 버튼 OFF', md.getElementById('shrineSound').textContent.indexOf('OFF') >= 0 &&
+        md.getElementById('shrineSound').getAttribute('aria-pressed') === 'false');
+      md.getElementById('shrineOpenBtn').dispatchEvent(new mw.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await wait(60);
+      ok('사운드 OFF 입장하기 → 인트로는 무음 재생', md.getElementById('shrineIntro').hidden === false && mPlays() === 1 &&
+        mv.muted === true && mv.paused === false && mw.localStorage.getItem('gumiya_sound_v1') === 'off',
+        mPlays() + ' / muted ' + String(mv.muted));
+      md.getElementById('shrineSound').dispatchEvent(new mw.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await wait(40);
+      ok('사운드 OFF → 버튼으로 켜면 영상 소리 켜짐', mv.muted === false && mw.localStorage.getItem('gumiya_sound_v1') === 'on');
+    }
+    mdom.window.close();
 
-    /* ---- 자동재생이 막힌 인앱 브라우저(인스타·저전력): 터치 없이도 포스터 인트로가 그대로 보인다 ---- */
+    /* ---- 기기 정책으로 재생이 막히면: 포스터가 그대로 남고, 데이터 도착(canplay)에 무음 재시도 ---- */
     const blockedDom = loadPage('index.html', '', null, (win) => {
-      // 첫 자동재생을 NotAllowedError 로 거절하는 환경을 흉내 낸다
       win.HTMLMediaElement.prototype.play = function () {
         (win.__mediaPlays = win.__mediaPlays || []).push(this.id || this.tagName);
         if (this.id === 'shrineVideo' && !win.__allowVideo) {
-          return Promise.reject(Object.assign(new Error('play() failed because the user didn\'t interact'), { name: 'NotAllowedError' }));
+          return Promise.reject(Object.assign(new Error('blocked'), { name: 'NotAllowedError' }));
         }
+        try { Object.defineProperty(this, 'paused', { value: false, writable: true, configurable: true }); } catch (e) {}
         return Promise.resolve();
       };
+      win.HTMLMediaElement.prototype.pause = function () {
+        (win.__mediaPauses = win.__mediaPauses || []).push(this.id || this.tagName);
+        try { Object.defineProperty(this, 'paused', { value: true, writable: true, configurable: true }); } catch (e) {}
+      };
     });
-    await wait(350);
-    const bw = blockedDom.window, bd = bw.document, bv = bd.getElementById('shrineVideo');
-    ok('자동재생 차단 시에도 인트로 오버레이·포스터 표시', bd.getElementById('shrineIntro').hidden === false &&
-      !!bd.getElementById('shrinePoster') && bd.getElementById('shrinePoster').getAttribute('src').indexOf('assets/') === 0);
-    ok('자동재생 차단 시 영상은 올라오지 않고 포스터 유지', !bd.getElementById('shrineArt').classList.contains('is-video-ready') && bv.muted === true);
-    ok('자동재생 차단 시에도 문구·CTA 즉시 보임(애니메이션 대기 없음)', bd.getElementById('shrineEnter').textContent.trim() === '내 사주 보기' &&
-      bd.querySelector('.shrine-line').textContent.indexOf('궁금해') >= 0);
-    bw.__allowVideo = true;
-    bd.body.dispatchEvent(new bw.MouseEvent('pointerdown', { bubbles: true }));
-    await wait(60);
-    ok('첫 터치 → 막혀 있던 영상 재생 재시도 + 소리 켜짐', bv.muted === false &&
-      (bw.__mediaPlays || []).filter((x) => x === 'shrineVideo').length >= 2 &&
-      bd.getElementById('shrineArt').classList.contains('is-video-ready') &&
-      bd.getElementById('shrineSound').getAttribute('aria-pressed') === 'true');
+    await wait(300);
+    {
+      const bw = blockedDom.window, bd = bw.document, bv = bd.getElementById('shrineVideo');
+      const bPlays2 = () => (bw.__mediaPlays || []).filter((x) => x === 'shrineVideo').length;
+      bd.getElementById('shrineOpenBtn').dispatchEvent(new bw.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await wait(80);
+      ok('재생 차단 시에도 인트로·포스터는 표시', bd.getElementById('shrineIntro').hidden === false &&
+        !!bd.getElementById('shrinePoster') && bd.getElementById('shrinePoster').getAttribute('src').indexOf('assets/') === 0);
+      ok('재생 차단 시 영상은 올라오지 않고 포스터 유지', !bd.getElementById('shrineArt').classList.contains('is-video-ready') && bv.muted === true);
+      ok('재생 차단 시도 후에도 문구·CTA 표시(애니메이션 대기 없음)', bd.getElementById('shrineEnter').textContent.trim() === '내 사주 보기' &&
+        bd.querySelector('.shrine-line').textContent.indexOf('궁금해') >= 0);
+      bw.__allowVideo = true;
+      const pBefore = bPlays2();
+      bv.dispatchEvent(new bw.Event('canplay'));
+      await wait(60);
+      ok('canplay → 막혔던 영상 재생 재시도·포스터 위로 올라옴', bv.paused === false && bv.muted === true &&
+        bd.getElementById('shrineArt').classList.contains('is-video-ready') && bPlays2() > pBefore, bPlays2() + ' / ' + pBefore);
+      ok('canplay 재시도는 소리를 켜지 않는다(버튼 = 소리 켜기)', bd.getElementById('shrineSound').textContent.indexOf('소리 켜기') >= 0,
+        bd.getElementById('shrineSound').textContent);
+    }
     blockedDom.window.close();
 
-    /* ---- 첫 로드 순간 document.hidden=true 여도 자동재생을 포기하지 않는다(인앱 브라우저 대응) ---- */
+    /* ---- 첫 터치에서 막힌 재생 재시도 + 소리 켜짐 ---- */
+    const touchDom = loadPage('index.html', '', null, (win) => {
+      win.HTMLMediaElement.prototype.play = function () {
+        (win.__mediaPlays = win.__mediaPlays || []).push(this.id || this.tagName);
+        if (this.id === 'shrineVideo' && !win.__allowVideo) {
+          return Promise.reject(Object.assign(new Error('blocked'), { name: 'NotAllowedError' }));
+        }
+        try { Object.defineProperty(this, 'paused', { value: false, writable: true, configurable: true }); } catch (e) {}
+        return Promise.resolve();
+      };
+      win.HTMLMediaElement.prototype.pause = function () {
+        (win.__mediaPauses = win.__mediaPauses || []).push(this.id || this.tagName);
+        try { Object.defineProperty(this, 'paused', { value: true, writable: true, configurable: true }); } catch (e) {}
+      };
+    });
+    await wait(300);
+    {
+      const tw = touchDom.window, td = tw.document, tv = td.getElementById('shrineVideo');
+      td.getElementById('shrineOpenBtn').dispatchEvent(new tw.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await wait(80);
+      tw.__allowVideo = true;
+      td.body.dispatchEvent(new tw.MouseEvent('pointerdown', { bubbles: true }));
+      await wait(60);
+      ok('첫 터치 → 막혀 있던 영상 재생 재시도 + 소리 켜짐', tv.muted === false && tv.paused === false &&
+        td.getElementById('shrineArt').classList.contains('is-video-ready') &&
+        td.getElementById('shrineSound').getAttribute('aria-pressed') === 'true');
+    }
+    touchDom.window.close();
+
+    /* ---- 첫 로드 순간 document.hidden=true 여도 첫 화면(사주 보기)은 그대로, 영상은 받지 않는다 ---- */
     const hiddenDom = loadPage('index.html', '', null, (win) => {
       Object.defineProperty(win.document, 'hidden', { configurable: true, get: () => true });
     });
-    await wait(350);
-    ok('document.hidden=true 첫 로드에도 영상 자동재생 시도', (hiddenDom.window.__mediaPlays || []).filter((x) => x === 'shrineVideo').length === 1 &&
-      hiddenDom.window.document.getElementById('shrineIntro').hidden === false);
+    await wait(300);
+    ok('document.hidden=true 첫 로드에도 사주 보기 첫 화면·영상 미로드',
+      hiddenDom.window.document.getElementById('shrineIntro').hidden === true &&
+      hiddenDom.window.document.getElementById('saju').hidden === false &&
+      (hiddenDom.window.__mediaPlays || []).indexOf('shrineVideo') < 0);
     hiddenDom.window.close();
-
-    /* ---- 인트로 건너뛰기 → 홈 화면 ---- */
-    const skipDom = loadPage('index.html');
-    await wait(250);
-    const kw = skipDom.window, kd = kw.document;
-    kd.getElementById('shrineSkip').dispatchEvent(new kw.MouseEvent('click', { bubbles: true }));
-    await wait(60);
-    ok('건너뛰기 → 인트로 닫고 홈', kd.getElementById('shrineIntro').hidden === true &&
-      kd.getElementById('view-home').classList.contains('active'));
-    skipDom.window.close();
-
-    sdom.window.close();
-    sdom2.window.close();
-    sdom3.window.close();
-    sdom4.window.close();
-    sdom5.window.close();
-    hdom.window.close();
-    mdom.window.close();
   }
 
   /* ---------- 8-b. 2026-12 보강: 입력 확인 배지 · 결제 모달 안내 · 복원 코드 ---------- */
@@ -1806,8 +1867,9 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
 
     const domBadTheme = loadPage('index.html', '?theme=%3Cscript%3Ewindow.__xss%3D1%3C%2Fscript%3E', { gumiya_shrine_v1: '1' });
     await wait(300);
-    ok('?theme= 알 수 없는 값은 무시하고 인서트 표시', domBadTheme.window.__yw.state.theme === null &&
-      domBadTheme.window.document.getElementById('shrineIntro').hidden === false && !domBadTheme.window.__xss);
+    ok('?theme= 알 수 없는 값은 무시하고 사주 보기 첫 화면 유지', domBadTheme.window.__yw.state.theme === null &&
+      domBadTheme.window.document.getElementById('shrineIntro').hidden === true &&
+      domBadTheme.window.document.getElementById('saju').hidden === false && !domBadTheme.window.__xss);
     domBadTheme.window.close();
 
     // (4) 생년월일 딥링크(?d=)와 theme 가 함께 오면 theme 로 테마를 고른다

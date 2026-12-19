@@ -910,14 +910,31 @@
     return !!v && v.muted === true;
   }
 
-  /** 인서트를 실제로 열 때만 영상을 받는다 — data-src를 src로 옮긴다. */
+  /** iOS Safari·인스타 인앱 WebView에서 무음 자동재생이 통하는 데 필요한 속성을 한 번 더 못 박는다.
+      (HTML에도 들어 있지만, 스크립트로 요소를 다시 만들거나 속성이 빠진 경우까지 막는다.) */
+  function hardenShrineVideo(v) {
+    if (!v) return v;
+    try { v.defaultMuted = true; } catch (e) {}
+    try { v.playsInline = true; } catch (e) {}
+    try {
+      if (!v.hasAttribute('muted')) v.setAttribute('muted', '');
+      if (!v.hasAttribute('playsinline')) v.setAttribute('playsinline', '');
+      if (!v.hasAttribute('webkit-playsinline')) v.setAttribute('webkit-playsinline', '');
+      if (v.getAttribute('preload') !== 'auto') v.preload = 'auto';
+    } catch (e) {}
+    return v;
+  }
+
+  /** 인서트 영상을 준비한다. HTML 인라인 부트스트랩이 이미 src를 붙였으면 그대로 쓰고,
+      아직 없으면(테스트·재진입 등) data-src 또는 기본 경로에서 붙인다. */
   function loadShrineVideo() {
     var v = shrineVideoEl();
     if (!v) return null;
+    hardenShrineVideo(v);
     if (!shrineVideoLoaded) {
-      var src = v.getAttribute('data-src');
+      var src = v.getAttribute('src') || v.getAttribute('data-src') || 'assets/gumiho-story.mp4';
       if (!src) return v;
-      v.setAttribute('src', src);
+      if (!v.getAttribute('src')) v.setAttribute('src', src);
       try { if (v.preload !== 'auto') v.preload = 'auto'; } catch (e) {}
       shrineVideoLoaded = true;
     }
@@ -925,19 +942,48 @@
   }
 
   function tryShrinePlay(v) {
+    if (!v) return null;
+    try {
+      if (!v.paused) {
+        // 인라인 부트스트랩·브라우저 autoplay가 이미 재생을 시작한 경우 — 다시 play()를 부르지 않고 이어 간다.
+        v.__gmPlaying = true;
+        markShrineVideoReady();
+        syncSoundUi();
+        return null;
+      }
+    } catch (e) {}
     try {
       var p = v.play();
       if (p && typeof p.then === 'function') {
-        p.then(function () { markShrineVideoReady(); }, function () {
-          // 자동재생 차단(저전력 모드·인앱 브라우저) — 포스터를 그대로 두고 첫 터치에 다시 시도한다.
+        p.then(function () {
+          v.__gmPlaying = true;
+          markShrineVideoReady();
+          syncSoundUi();
+        }, function () {
+          // 자동재생 차단(저전력 모드·인앱 WebView) — 포스터가 그대로 남고, 첫 터치·canplay 때 다시 시도한다.
+          v.__gmPlayBlocked = true;
           try { if (v.paused) clearShrineVideoReady(); } catch (e) {}
           syncSoundUi();
         });
       } else {
+        v.__gmPlaying = true;
         markShrineVideoReady();
       }
       return p;
     } catch (e) { return null; }
+  }
+
+  /** 데이터 도착·첫 터치 등에서 막혀 있던 무음 자동재생을 다시 시도한다. 소리가 켜진 상태(muted=false)는 건드리지 않는다. */
+  function retryShrineAutoplay() {
+    if (!shrineOpenNow()) return;
+    var v = shrineVideoEl();
+    if (!v) return;
+    try { if (!v.paused) return; } catch (e) { return; }
+    try { if (v.muted !== true) return; } catch (e) { return; }
+    if (!shrineVideoLoaded) loadShrineVideo();
+    try { v.muted = true; } catch (e) {}
+    tryShrinePlay(v);
+    syncSoundUi();
   }
 
   /** 영상 재생을 시작한다. restart=true면 0초부터.
@@ -949,20 +995,20 @@
     // 보이는 경우가 있어, 그대로 두면 영상이 시작되지 않고 포스터만 남는다. play() 는 브라우저가 알아서 큐에 둔다.
     var wasPlaying = false;
     try { wasPlaying = !v.paused; } catch (e) { wasPlaying = false; }
-    if (restart) { try { v.currentTime = 0; } catch (e) {} }
 
     if (gesture && bgmOn) {
       // 사용자 제스처 안에서는 소리 켠 재생을 동기적으로 시도한다(iOS Safari 필수). 막히면 무음으로라도 영상은 튼다.
+      if (restart) { try { v.currentTime = 0; } catch (e) {} }
       try { v.muted = false; } catch (e) {}
       syncSoundUi();
       try {
         var p = v.play();
         if (p && typeof p.then === 'function') {
-          p.then(function () { markShrineVideoReady(); }, function () {
+          p.then(function () { v.__gmPlaying = true; markShrineVideoReady(); }, function () {
             try { v.muted = true; } catch (e) {}
             try {
               var p2 = v.play();
-              if (p2 && typeof p2.then === 'function') p2.then(markShrineVideoReady, function () { clearShrineVideoReady(); });
+              if (p2 && typeof p2.then === 'function') p2.then(function () { v.__gmPlaying = true; markShrineVideoReady(); }, function () { clearShrineVideoReady(); });
               else markShrineVideoReady();
             } catch (e) {}
             syncSoundUi();
@@ -975,8 +1021,15 @@
     }
 
     // 첫 진입 자동재생·소리 OFF 사용자: 반드시 무음으로 시작한다(브라우저 자동재생 정책).
-    if (restart || !wasPlaying) { try { v.muted = true; } catch (e) {} }
-    if (restart || !wasPlaying) tryShrinePlay(v);
+    try { v.muted = true; } catch (e) {}
+    if (wasPlaying && v.__gmPlayBlocked !== true) {
+      // HTML 인라인 부트스트랩(또는 브라우저 autoplay)이 이미 재생을 시작했다 — 끊지 않고 그대로 이어 간다.
+      if (v.__gmPlaying === true || v.readyState >= 2) markShrineVideoReady();
+      syncSoundUi();
+      return;
+    }
+    if (restart) { try { v.currentTime = 0; } catch (e) {} }
+    tryShrinePlay(v);
     syncSoundUi();
   }
 
@@ -1015,6 +1068,8 @@
   function openShrine(fromUser) {
     var ov = $('shrineIntro');
     if (!ov) return;
+    // 헤드 스크립트가 skip-intro 를 붙였더라도(알 수 없는 ?theme= 등) 인트로를 열 때는 반드시 벗긴다.
+    try { document.documentElement.classList.remove('skip-intro'); } catch (e) {}
     ov.hidden = false;
     syncSoundUi();
     // BGM과 영상 소리가 겹치지 않게: 인서트 동안은 BGM을 멈추고 영상 소리만 쓴다.
@@ -1026,6 +1081,8 @@
       // 첫 진입 — 정지 게이트 없이 바로 자동재생한다(무음 시작 → 첫 터치·소리 버튼에 소리 켜짐).
       startShrineVideo(true, false);
     }
+    // 꾸미는 열 때마다: 기기 정책으로 재생이 막혔더라도 첫 터치·소리 버튼에서 다시 시도할 수 있게 건다.
+    wireBgmFirstGesture();
     try { document.body.style.overflow = 'hidden'; } catch (e) {}
     try { localStorage.setItem(SHRINE_KEY, String(Date.now())); } catch (e) {}
   }
@@ -2146,7 +2203,8 @@
     var qf = $('qaForm');
     if (qf) qf.addEventListener('submit', function (e) { e.preventDefault(); submitCustom(); });
     var sob = $('storyOpenBtn');
-    if (sob) sob.addEventListener('click', function () { openStory(false); });
+    // '구미호 이야기로 다시 보기' — 결과 화면에서도 구미호 신당 인트로 영상을 0초·소리와 함께 다시 연다.
+    if (sob) sob.addEventListener('click', function () { openShrine(true); });
 
     if ((state.followups || []).length && !locked) showFollow(0, false);
     if (locked) requestQATeaser();
@@ -2435,12 +2493,14 @@
     var t = e && e.target;
     // 사운드 토글 자체를 누른 경우는 사용자의 켜기/끄기 의도를 따른다(여기서 재생을 끼워 넣지 않는다).
     if (t && t.closest && t.closest('.sound-toggle')) return;
-    if (!bgmOn) { dropBgmFirstGesture(); return; }
     if (shrineOpenNow()) {
       // 무음 자동재생 중인 인서트 영상 — 화면 첫 터치 순간 바로 소리를 켠다.
+      // 소리 OFF 사용자라도 막혀 있던 무음 재생은 이 제스처에서 다시 시도한다.
       if (shrineVideoPending()) unmuteShrineVideoNow();
+      else if (!bgmOn) retryShrineAutoplay();
       return;
     }
+    if (!bgmOn) { dropBgmFirstGesture(); return; }
     playBgm();
   }
 
@@ -2504,9 +2564,10 @@
       bgmWasPlaying = false;
     });
     // 진입 즉시 재생을 시도하고, 막히면 첫 터치를 기다린다.
-    // 첫 화면이 신당 인서트면 영상이 소리를 맡으므로 BGM은 인서트를 닫을 때 시작한다.
-    if (bgmOn) wireBgmFirstGesture();
-    if (skipShrineInsert()) playBgm();
+    // 첫 화면이 인트로면 영상이 소리를 맡으므로 BGM은 인트로를 닫을 때 시작한다.
+    // 인트로가 닫혀 있는 첫 화면(사주 보기)에서는 바로 BGM을 시도한다.
+    wireBgmFirstGesture();
+    if (!shrineOpenNow()) playBgm();
   }
 
   /* ---------------- 스토리 프리뷰 스크롤 모션 ---------------- */
@@ -2838,6 +2899,10 @@
     var sv = shrineVideoEl();
     if (sv) {
       sv.addEventListener('playing', markShrineVideoReady);
+      // 데이터가 늦게 도착하거나 첫 play()가 잠시 막혔던 경우 — 무음 자동재생을 다시 시도한다.
+      sv.addEventListener('loadedmetadata', retryShrineAutoplay);
+      sv.addEventListener('loadeddata', retryShrineAutoplay);
+      sv.addEventListener('canplay', retryShrineAutoplay);
       sv.addEventListener('error', function () { clearShrineVideoReady(); syncSoundUi(); });
       sv.addEventListener('stalled', function () { /* 네트워크가 느려도 포스터는 그대로 보인다 */ });
     }
@@ -3258,14 +3323,9 @@
     if (yn) yn.textContent = new Date().getFullYear();
     if (location.search) fromQuery();
     else routeFromHash();
-    // 진입 화면: 인트로는 HTML에 정적으로 박혀 있어 자바스크립트·영상 없이도 첫 프레임부터 보인다.
-    // 딥링크·테마 진입·#saju/#result·이미 계산된 결과가 있으면 인트로를 받지 않고 바로 닫는다.
-    if (skipIntro) {
-      if (!document.body.classList.contains('theme-mode')) revealCalc(false);
-    } else {
-      // 이미 화면에 보이고 있는 인트로 오버레이에 영상·소리만 이어 붙인다.
-      openShrine();
-    }
+    // 진입 화면: 인트로는 사용자가 '구미호 신당으로 입장하기'(홈)·'구미호 이야기로 다시 보기'(결과)를
+    // 직접 눌렀을 때만 열린다. 첫 진입(일반 / · 테마 진입 · 딥링크)은 곧바로 사주 보기 화면이다.
+    if (!document.body.classList.contains('theme-mode')) revealCalc(false);
     // 계산기 정상 동작 확인용 지표 (개발자 도구)
     window.__yw = { state: state, version: '1.6.0', contextKey: CTX_KEY, openStory: openStory, openThemePreview: openThemePreview, applyStoryFocus: applyStoryFocus, chapterTeaserText: chapterTeaserText, clipTeaser: clipTeaser, birthInfo: birthInfo, resultCardData: resultCardData, drawResultCard: drawResultCard, saveResultImage: saveResultImage, shareSummaryText: shareSummaryText, shareUrl: SHARE_URL, enterThemeMode: enterThemeMode, exitThemeMode: exitThemeMode };
   }

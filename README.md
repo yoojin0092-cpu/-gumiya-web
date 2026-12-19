@@ -76,15 +76,19 @@ gumiya-web.zip 을 풀면 (루트에 바로 파일이 놓입니다)
 
 ### 신당 입장 인서트 (`#shrineIntro`)
 
-**사이트 첫 화면입니다.** 인트로는 HTML에 **정적으로** 들어 있어 자바스크립트·영상이 없어도 첫 페인트부터 포스터 이미지(`#shrinePoster`, `assets/webp/hero-gumiho.webp`)와 문구·`내 사주 보기` 버튼이 그대로 보입니다(인스타 인앱 브라우저·저전력 모드처럼 자동재생이 막혀도 검은 화면이나 '터치해야 뜨는' 문제가 없습니다). 재생이 가능한 환경에서는 구미호 인트로 영상(`assets/gumiho-story.mp4` · 720×1280 · 24초 · BGM과 대사 포함)이 `muted · autoplay · playsinline · loop`로 **즉시 자동재생**되고, 실제 재생(`playing`)이 시작될 때만 포스터 위로 부드럽게 올라옵니다(`.shrine-art.is-video-ready`). 브라우저 자동재생 정책상 첫 재생은 `muted=true · autoplay · playsinline · loop`로 시작하고 `play()`를 바로 호출합니다. 화면 **첫 터치**(또는 `🔊 소리 켜기` 버튼 / 헤더 사운드 버튼) 순간 — 그 제스처 안에서 동기적으로 — `video.muted = false`로 바꿔 소리를 켭니다(iOS Safari·모바일 Chrome은 사용자 제스처 안에서만 소리를 허용). 사용자가 명시적으로 사운드를 OFF한 경우(`gumiya_sound_v1 = off`)에는 첫 터치에도 무음 그대로 둡니다.
+**첫 화면은 인트로가 아니라 곧바로 사주 보기(홈·`내 사주 만세력 계산` 입력 폼) 화면입니다.** 인트로(`#shrineIntro`)는 HTML에 `hidden`으로 들어 있어 첫 진입에서는 열리지 않고, 영상 파일(`assets/gumiho-story.mp4`)도 받지 않습니다(`data-src` · `preload="none"`).
 
-영상 위에는 `九尾夜 · 구미호 신당` · 한 줄 대사 · **`내 사주 보기`** 버튼과 우상단 사운드 버튼, 좌상단 `건너뛰기` 버튼이 얹혀 있습니다. 인트로 문구에는 opacity 0에서 시작하는 진입 애니메이션을 두지 않아(인앱 브라우저에서 애니메이션이 멈춰도 글자가 바로 보임) 첫 화면부터 모두 보입니다. 무음 자동재생 중에는 사운드 버튼이 `🔊 소리 켜기`로 보이고(누르면 끄기가 아니라 소리를 켬), 소리가 켜지면 `🔊 사운드 ON`, 사용자가 끄면 `🔇 사운드 OFF`로 바뀝니다. `내 사주 보기`를 누르면 영상을 멈추고 인서트를 닫으며 `내 사주 만세력 계산` 입력 폼(`#saju`)이 부드럽게 떠오릅니다(`revealCalc`, `calc-in` 애니메이션). 그때부터 BGM(`shrine-bgm.mp3`)이 영상 소리 자리를 이어받습니다.
-홈 히어로의 `구미호 신당으로 입장하기`, 결과 하단 `처음으로`로도 다시 열 수 있습니다 — 이때는 이미 사용자 제스처이므로 곧바로 0초부터 소리와 함께 재생합니다. 딥링크(`?d=…&id=…&restore=…`)·테마 진입(`?theme=`)·`#saju`·`#result`로 바로 들어오거나 이미 계산된 결과가 있으면 `<head>`의 인라인 스크립트가 첫 페인트 전에 `html.skip-intro`를 붙여 인서트를 숨기고, 영상 파일도 받지 않습니다(`data-src` → 인트로를 실제로 열 때만 `src`로 옮김).
+인트로는 사용자가 **홈의 `구미호 신당으로 입장하기`** 또는 **결과 화면의 `구미호 이야기로 다시 보기`** 버튼을 직접 눌렀을 때만 열립니다. 그 클릭 제스처 안에서 동기적으로 `currentTime = 0` · `muted = false` · `play()`를 호출해 **0초부터 소리 100%로 재생**합니다(iOS Safari·모바일 Chrome은 사용자 제스처 안에서만 소리를 허용하므로, 이 경로가 iOS에서 소리까지 확실히 나는 방식입니다). 사용자가 사운드를 OFF(`gumiya_sound_v1 = off`)해 둔 경우에만 무음으로 재생합니다.
+
+열린 인트로는 포스터 이미지(`#shrinePoster`, `assets/webp/hero-gumiho.webp`)와 문구가 HTML에 그대로 있어 자바스크립트·영상이 없어도 바로 보이고, 포스터의 줌 드리프트(`shrinePosterDrift`)·등불 흔들림(`shrineLantern`)·글로우 숨쉬기(`shrineGlow`)가 영상 재생 여부와 상관없이 항상 돌아서 저전력 모드·인앱 WebView처럼 재생이 막혀도 정지 사진처럼 보이지 않습니다. 실제 재생(`playing`)이 시작될 때만 포스터 위로 영상이 부드럽게 올라오고(`.shrine-art.is-video-ready`) 등불 오버레이는 물러납니다. 영상은 2026-12-19에 경량화했습니다 — H.264 Main · 720×1280 · 24초 · `yuv420p` · `+faststart`(moov가 mdat보다 앞) · 약 2.0MB.
+
+영상 요소에는 `muted · loop · playsinline · webkit-playsinline · preload="none"`과 `data-src`가 HTML에 직접 박혀 있고, `hardenShrineVideo()`가 열 때 `defaultMuted · playsInline · webkit-playsinline · preload=auto`를 한 번 더 보장합니다. `play()`가 기기 정책으로 거절되면 `canplay`/`loadeddata` 데이터 도착 시점에 무음으로 다시 시도하고(`retryShrineAutoplay`), 그래도 막히면 화면 첫 터치·`🔊 소리 켜기` 버튼에서 다시 재생하며 소리를 켭니다. 영상 위에는 `九尾夜 · 구미호 신당` · 한 줄 대사 · **`내 사주 보기`** 버튼과 우상단 사운드 버튼, 좌상단 `건너뛰기` 버튼이 얹혀 있습니다. `내 사주 보기`를 누르면 영상을 멈추고 인트로를 닫으며 입력 폼(`#saju`)으로 돌아가고, 그때부터 BGM(`shrine-bgm.mp3`)이 영상 소리 자리를 이어받습니다.
 열람 기록은 `localStorage`의 `gumiya_shrine_v1`에 남기며, 영상·BGM·이미지 모두 `assets/` 안의 로컬 파일입니다(외부 URL 없음).
 
 ### `/go` 링크 허브와 `?theme=` 테마 프리셋
 
 - `go.html`은 인스타그램·유튜브 프로필 링크 1개(`https://gumiya-web.pages.dev/go`)에 연결하는 모바일 링크 허브입니다. 상단 원형 구미호 아이콘 + `구미야 · GUMIYA` + 소개 문구, `🦊 구미야 홈페이지 바로가기`(`/`), 인기 테마 큰 비주얼 배너 5종(속궁합·커플 궁합 → `/?theme=skinship`, 재회운 → `/?theme=reunion`, 2027 정미년 신년운세·삼재띠 → `/?theme=seun`, 재물운 → `/?theme=wealth`, 오늘의 기운·사주×MBTI → `/?theme=today`), `🚨 오류 · 제휴 문의하기`(`mailto:yoojin0092@gmail.com`)와 예비창업 무료 체험 안내가 들어 있습니다. 커플 궁합(`/?theme=compat`)·테마별 칼럼으로 이어지는 작은 보조 링크도 함께 둡니다.
+- `_redirects`에는 인스타 프로필에 `o`가 빠진 채 저장된 `/g`도 `/go`로 연결되도록 `/g /go 301`, `/g/ /go 301` 리다이렉트 규칙이 있습니다(Cloudflare Pages 정적 리다이렉트, 2026-12-19 추가).
 - `js/app.js`의 `fromQuery()`는 `?theme=<테마ID>`를 읽어(`themeFromQuery()`) 신당 인서트를 건너뛰고 **그 테마에 맞춘 진입 화면**(`enterThemeMode()` → `#themeEntry`)을 엽니다. 테마별 제목·설명·질문·버튼 문구·상대 생년월일 칸(`partnerRow`)이 바뀌고, 제출하면 그 테마 하나만 풀이합니다. `?d=…&theme=…`처럼 딥링크와 함께 오면 `theme`가 우선하며, 실제 테마 ID가 아닌 값은 조용히 무시합니다(흔한 별칭 `love→skinship`, `match→compat`, `money→wealth`, `newyear→seun`, `mbti→today`만 매핑).
 - 링크 허브는 `sitemap.xml`과 30개 HTML 페이지 검사(test-security·test-assets·test-site)에 포함되며, 인라인 스크립트가 없어 CSP 해시도 늘지 않습니다(CSP 헤더 1,329자 유지).
 
@@ -244,7 +248,7 @@ node tools/test-security.js     # _headers·시크릿·방침 일치 정적 감�
 node tools/simulate-quality.js  # 120명 전 테마 시뮬레이션
 ```
 
-`test-site.js` 가 확인하는 것: 첫 화면 신당 인트로(정적 포스터·문구 즉시 표시 → 자동재생 시작 시 영상이 포스터 위로 → 첫 터치·`🔊 소리 켜기` 버튼에 `muted=false` → `내 사주 보기` → 입력 폼 표시·BGM 전환·딥링크 예외·자동재생 차단/`document.hidden` 첫 로드에서도 포스터 유지), 제거된 입력(닉네임·혈액형·직업·고민·타로·별자리) 없음, 나라 선택 출생지, 선택한 테마 하나만 집중한 결과(`#resultCore` 접힌 계산 근거), 테마별 맞춤 진입(`#themeEntry`),
+`test-site.js` 가 확인하는 것: 첫 화면은 곧바로 사주 보기(인트로 `hidden`·영상 미로드·BGM 재생), 홈 `구미호 신당으로 입장하기`·결과 `구미호 이야기로 다시 보기` 클릭 시 인트로 0초·소리 100% 재생·`내 사주 보기`로 입력 폼 복귀·딥링크 예외·재생 차단 시 포스터 유지·`canplay`/첫 터치 재시도·포스터·등불 애니메이션·영상 경량화(faststart), 제거된 입력(닉네임·혈액형·직업·고민·타로·별자리) 없음, 나라 선택 출생지, 선택한 테마 하나만 집중한 결과(`#resultCore` 접힌 계산 근거), 테마별 맞춤 진입(`#themeEntry`),
 20개 테마 이미지가 **모두 고유**하고 실제 파일이 있는지, 무료 맛보기 티저 노출(160자 이내·나머지 1장 본문 HTML 미포함·`.teaser-blur` 페이드) → 1장 나머지·2~5장 잠금 → 페이월 문구·가격 → 데모 결제 → 5장 전체 열림 → 새로고침 후에도 열람권 유지, 잠금 상태 Q&A 전면 잠금(첫 질문 포함), 오늘 궁합 점수, 오행 밸런스, 요약 카드, 근거 태그, 직접 질문,
 음력·윤달 입력과 양력 변환 안내, 출생지 변경 즉시 재계산, 성별·시간 모름 전환 즉시 재계산, 사주 MBTI 카드,
 **GA4 이용 통계(측정 ID 없을 때 무요청·있을 때 gtag 로드·딥링크 생년월일 제거·퍼널 7종 파라미터·PII 차단)**, **쿠키 동의 배너(미동의 시 gtag 0건·배너 노출 → 동의 클릭 시 로드·거부 시 미로드)**, **사업자등록 전 무료 공개 모드(결제창 미노출·19개 테마 전체 무료 열람·`preLaunchFreeMode: false` 시 결제 복구)**,

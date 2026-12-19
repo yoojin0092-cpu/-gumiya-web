@@ -284,6 +284,18 @@ ok('/go 링크 허브: 필수 문구', ['구미야 <span>· GUMIYA</span>', '소
   '오류 · 제휴 문의하기', '예비창업 무료 체험'].every((t) => goHtml.indexOf(t) >= 0));
 ok('/go 링크 허브: sitemap 포함', locs.indexOf(CANON_ORIGIN + '/go') >= 0);
 
+// 2026-12-19 인스타 프로필에 잘못 저장된 /g → /go 301 리다이렉트 (Cloudflare Pages _redirects)
+const redirects = read('_redirects');
+const ruleLines = redirects.split('\n').map((l) => l.trim()).filter((l) => l && l[0] !== '#');
+ok('_redirects 문법: 모든 규칙이 2~3필드(from to [status])', ruleLines.every((l) => {
+  const p = l.split(/\s+/);
+  return (p.length === 2 || (p.length === 3 && /^(200|301|302|303|307|308)$/.test(p[2]))) && p[0][0] === '/';
+}), ruleLines.join(' | '));
+ok('_redirects: /g → /go 301 리다이렉트', /^\/g\s+\/go\s+301$/m.test(redirects));
+ok('_redirects: /g/ → /go 301 리다이렉트', /^\/g\/\s+\/go\s+301$/m.test(redirects));
+ok('_redirects: 구글 소유권 확인 리라이트 유지', /^\/google1ba87ce90f2d351a\.html\s+\/google1ba87ce90f2d351a\s+200$/m.test(redirects));
+ok('/g 주소용 정적 페이지가 따로 생기지 않음(리다이렉트로만 처리)', !fs.existsSync(path.join(ROOT, 'g.html')) && !fs.existsSync(path.join(ROOT, 'g')));
+
 console.log('');
 if (fails.length) { console.log('실패:'); fails.forEach((f) => console.log('  ✗ ' + f)); }
 console.log(`결과: ${pass} 통과 / ${fail} 실패`);

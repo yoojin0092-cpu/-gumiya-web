@@ -1911,7 +1911,28 @@ body.pay-open { overflow: hidden; }
   pointer-events: none;
   background: linear-gradient(180deg, rgba(5, 4, 7, 0) 0%, rgba(5, 4, 7, 0.42) 34%, rgba(5, 4, 7, 0.82) 66%, rgba(5, 4, 7, 0.96) 100%);
 }
-.shrine-art { position: absolute; inset: 0; overflow: hidden; background: #050407; }
+/* 항상 살아 움직인다 — 영상이 재생되지 못하는 환경(저전력 모드·인앱 WebView)에서도
+   정지 사진처럼 보이지 않도록 포스터 줌 드리프트 + 등불 흔들림 + 글로우 숨쉬기가 계속 돈다 */
+.shrine-art { position: absolute; inset: 0; overflow: hidden; background: #050407; z-index: 0; }
+.shrine-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    radial-gradient(46% 30% at 50% 58%, rgba(255, 152, 76, 0.32) 0%, rgba(255, 90, 40, 0.12) 42%, transparent 72%),
+    radial-gradient(72% 46% at 50% 0%, rgba(255, 46, 99, 0.18) 0%, transparent 70%);
+  opacity: .62;
+  animation: shrineLantern 3.8s ease-in-out infinite;
+  transition: opacity .45s ease;
+}
+@keyframes shrineLantern {
+  0%, 100% { opacity: 0.52; }
+  18% { opacity: 0.88; }
+  41% { opacity: 0.60; }
+  67% { opacity: 0.96; }
+}
 /* 항상 보이는 포스터 — 영상이 재생되지 않아도 정적인 검은 화면 대신 이 이미지가 인트로가 된다 */
 .shrine-poster {
   position: absolute;
@@ -1921,18 +1942,22 @@ body.pay-open { overflow: hidden; }
   max-width: none;
   object-fit: cover;
   object-position: 50% 30%;
+  transform-origin: 50% 30%;
+  -webkit-transform-origin: 50% 30%;
+  will-change: transform;
   pointer-events: none;
   user-select: none;
   -webkit-user-drag: none;
-  animation: shrinePosterDrift 14s ease-in-out infinite alternate;
+  animation: shrinePosterDrift 11s ease-in-out infinite alternate;
 }
 @keyframes shrinePosterDrift {
-  from { transform: scale(1.02); }
-  to { transform: scale(1.09); }
+  from { transform: scale(1.025) translate3d(0, 0, 0); }
+  to { transform: scale(1.105) translate3d(0, -1.2%, 0); }
 }
 .shrine-video {
   position: absolute;
   inset: 0;
+  z-index: 1;
   display: block;
   width: 100%;
   height: 100%;
@@ -1945,6 +1970,8 @@ body.pay-open { overflow: hidden; }
 }
 /* 실제 재생이 시작(playing)됐을 때만 영상을 포스터 위로 올린다 */
 .shrine-art.is-video-ready .shrine-video { opacity: 1; }
+/* 영상이 올라오면 등불 오버레이는 물러난다 */
+.shrine-art.is-video-ready::after { opacity: 0; animation: none; }
 .shrine-video::-webkit-media-controls,
 .shrine-video::-webkit-media-controls-start-playback-button { display: none !important; }
 .shrine-glow {
@@ -2058,7 +2085,8 @@ body.pay-open { overflow: hidden; }
   .md-lists { grid-template-columns: 1fr 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sig-aurora, .shrine-glow, .shrine-enter { animation: none !important; }
+  /* 인트로의 포스터 줌·등불·글로우는 동작 줄이기 설정에서도 계속 움직인다 — 화면이 정지 사진처럼 보이지 않게 */
+  .sig-aurora, .shrine-enter { animation: none !important; }
   .shrine-kicker, .shrine-line, .shrine-sub, .shrine-foot, #saju.calc-in { animation: none !important; }
   .story-art img, .story-orb, .story-scroll-cue, .story-copy { animation: none !important; }
   .story-beat { transition: none !important; filter: none !important; transform: none !important; opacity: .7 !important; }
