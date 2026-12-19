@@ -150,8 +150,8 @@ function geminiOk(text) {
     ok('프롬프트에 지난 대화', prompt.indexOf('이사 시기는?') >= 0);
     ok('프롬프트에 질문', prompt.indexOf('이번 달에 이사해도 될까요?') >= 0);
     ok('프롬프트에 생년월일 원문 없음', prompt.indexOf('1993-10-22') < 0 && prompt.indexOf('1993.10.22') < 0);
-    ok('프롬프트에 현재 상황', prompt.indexOf('[현재 상황]') >= 0 && prompt.indexOf('연애 상태: 솔로') >= 0 &&
-      prompt.indexOf('현재 직업: 직장인') >= 0 && prompt.indexOf('이직을 해야 할지 고민이에요') >= 0, prompt.slice(0, 60));
+    ok('프롬프트에 현재 상황(연애 상태만)', prompt.indexOf('[현재 상황]') >= 0 && prompt.indexOf('연애 상태: 솔로') >= 0 &&
+      prompt.indexOf('현재 직업') < 0 && prompt.indexOf('가장 궁금한 고민') < 0, prompt.slice(0, 60));
     ok('프롬프트에 MBTI 유형 설명', prompt.indexOf('유형 설명:') >= 0 && prompt.indexOf('목표·결단·추진') >= 0);
     ok('프롬프트에 찰떡/주의 근거', prompt.indexOf('INTP: 내 계획의 전제를') >= 0 && prompt.indexOf('ESFP: 나는 결론이 먼저') >= 0);
     ok('이름은 프롬프트에 없음', prompt.indexOf('유진') < 0);
@@ -270,13 +270,15 @@ function geminiOk(text) {
     dirty.question = '유진 test@example.com 010-1234-5678 주민번호 900101-1234567 카드 4111-1111-1111-1111 https://secret.example/a 확인해줘';
     dirty.sajuSummary.city = '부산'; dirty.sajuSummary.calendar = '음력 입력'; dirty.sajuSummary.zodiac = { ko: '물병자리', el: '공기', ruler: '천왕성' };
     dirty.sajuSummary.blood = 'A'; dirty.sajuSummary.tarot = { no: 3, ko: '여황제', kw: '풍요' }; dirty.sajuSummary.age = 33;
+    dirty.situation = { relation: '솔로', job: '직장인', concern: '이직을 해야 할지 고민이에요' };
     const res = mockRes();
     await vercel({ method: 'POST', body: dirty }, res);
     const prompt = JSON.parse(calls[0].opts.body).contents[0].parts[0].text;
     ok('프롬프트에서 이메일·전화·주민번호·카드·URL 제거', prompt.indexOf('test@example.com') < 0 && prompt.indexOf('010-1234-5678') < 0 &&
       prompt.indexOf('900101-1234567') < 0 && prompt.indexOf('4111-1111-1111-1111') < 0 && prompt.indexOf('secret.example') < 0, prompt.slice(-400));
-    ok('프롬프트에 출생지·달력·별자리·혈액형·타로·나이 미전송', prompt.indexOf('출생지 보정') < 0 && prompt.indexOf('달력:') < 0 &&
-      prompt.indexOf('별자리:') < 0 && prompt.indexOf('혈액형') < 0 && prompt.indexOf('타로 카드') < 0 && prompt.indexOf('나이:') < 0);
+    ok('프롬프트에 출생지·달력·별자리·혈액형·타로·나이·직업·고민 미전송', prompt.indexOf('출생지 보정') < 0 && prompt.indexOf('달력:') < 0 &&
+      prompt.indexOf('별자리:') < 0 && prompt.indexOf('혈액형') < 0 && prompt.indexOf('타로 카드') < 0 && prompt.indexOf('나이:') < 0 &&
+      prompt.indexOf('현재 직업') < 0 && prompt.indexOf('가장 궁금한 고민') < 0 && prompt.indexOf('직장인') < 0);
     ok('마스킹 자리표시가 남는다', prompt.indexOf('[이메일]') >= 0 && prompt.indexOf('[연락처]') >= 0 && prompt.indexOf('[주민번호]') >= 0);
   }
   {

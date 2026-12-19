@@ -202,7 +202,7 @@ ok('placeholder 문의 이메일(@gumiya.kr) 제거', !/@gumiya\.kr/.test(htmls.
 ok('privacy.html 개인정보 보호책임자·실제 연락처', privacy.indexOf('보호책임자') >= 0 && /유진/.test(privacy) &&
   privacy.indexOf('privacy@gumiya.kr') < 0);
 ok('privacy.html 무료 등급 Gemini 활용 가능성 고지', privacy.indexOf('무료 등급') >= 0 &&
-  /이름·생년월일·출생 시각 원본을 보내지 않고/.test(privacy));
+  /생년월일·출생 시각 원본을 보내지 않고/.test(privacy));
 ok('privacy.html 에 동의 저장 키·동의 전 미수집 고지', privacy.indexOf('gumiya_cookie_consent') >= 0 &&
   /동의[^<]{0,40}(뒤|후)에만/.test(privacy) && privacy.indexOf('쿠키 설정') >= 0);
 ok('analytics.js 쿠키 동의 게이트·배너', /gumiya_cookie_consent/.test(analyticsSrc) && /consent_required/.test(analyticsSrc) &&

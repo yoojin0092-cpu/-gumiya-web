@@ -91,9 +91,8 @@ const RULES = [
   '스무 살에서 서른아홉이 바로 알아듣는 말로 써라. 직장·이직·연애·썸·통장·월급·멘탈·번아웃처럼 생활에서 쓰는 단어를 쓰고, 한자 대신 그 사람이 겪는 장면으로 풀어라.',
   '문장은 짧게 끊어라. 한 문장에 두 가지 이상을 넣지 말고, 어려운 결론은 "쉽게 말하면 ~"으로 한 번 더 받아라.',
   '[계산 결과]에 사주 추정 MBTI와 잘 맞는 유형·조심할 유형이 있으면, 주제가 관계·일·성격이면 근거로 한 번 인용하라. MBTI는 "사주는 타고난 본캐, MBTI는 지금 쓰는 모드"라는 전제만 쓰고, 유형 비하나 단정은 하지 마라.',
-  '[현재 상황]의 연애 상태·직업·고민은 답의 장면에 직접 반영하라. 값이 없으면 지어내지 말고 언급하지 마라.',
+  '[현재 상황]의 연애 상태는 답의 장면에 직접 반영하라. 값이 없으면 지어내지 말고 언급하지 마라.',
   '[MBTI]의 유형별 설명·궁합 문장은 계산 근거로만 쓰고, 유형 비하나 단정은 하지 마라. 이미 계산된 문장을 그대로 반복하지 말고 장면으로 풀어라.',
-  '[별자리]·[혈액형]·[타로]는 [계산 결과]에 있을 때만 근거로 쓰고, 없으면 지어내지 마라. 혈액형과 타로는 재미로 보는 값이라는 태도를 유지하고, 별자리는 계절의 결로만 가볍게 다뤄라. 사주·MBTI와 겹쳐서 한 번은 연결해 주되, 단정하지 마라.',
   '출력은 한국어 평문. 문단 사이는 빈 줄 하나로 구분한다.'
 ].join('\n');
 
@@ -155,9 +154,7 @@ function sanitize(body) {
     mode: b.mode === 'reading' ? 'reading' : (b.mode === 'teaser' ? 'teaser' : 'answer'),
     question: redact(b.question, MAX_QUESTION),
     situation: sitRaw ? {
-      relation: clip(sitRaw.relation, 10) || null,
-      job: clip(sitRaw.job, 20) || null,
-      concern: redact(sitRaw.concern, 80) || null
+      relation: clip(sitRaw.relation, 10) || null
     } : null,
     sajuSummary: s ? {
       gender: clip(s.gender, 2),
@@ -283,27 +280,12 @@ function buildPrompt(p) {
       if (s.sajuMbti.care && s.sajuMbti.care.length) lines.push('조심할 유형: ' + s.sajuMbti.care.join(', ') + (s.sajuMbti.careTip ? ' / 대처: ' + s.sajuMbti.careTip : ''));
       (s.sajuMbti.careDetail || []).forEach((x) => lines.push('  · ' + x));
     }
-    if (s.zodiac) {
-      lines.push('별자리: ' + s.zodiac.ko + ' (' + s.zodiac.el + ' 원소 · 수호성 ' + s.zodiac.ruler +
-        (s.zodiac.range ? ' · ' + s.zodiac.range : '') + ')');
-    }
-    if (s.blood) lines.push('혈액형(사용자가 넣은 값·재미용): ' + s.blood + '형');
-    if (s.tarot && s.tarot.ko) {
-      lines.push('오늘 뽑은 타로 카드: ' + s.tarot.no + '. ' + s.tarot.ko + (s.tarot.kw ? ' — ' + s.tarot.kw : ''));
-    }
-    if (s.cross) {
-      lines.push('사주 × MBTI 크로스: ' + (s.cross.title || '') + ' / 사주 주도 ' + (s.cross.sajuMain || '-') +
-        ' · MBTI 주도 ' + (s.cross.mbtiMain || '-') + ' / 일치도 ' + (s.cross.match != null ? s.cross.match + '%' : '-') +
-        ' / 관계형 ' + (s.cross.relation || '-'));
-    }
     lines.push('성별: ' + (s.gender || '-') + (s.age ? ' / 나이: ' + s.age + '세' : ''));
   }
-  if (p.situation && (p.situation.relation || p.situation.job || p.situation.concern)) {
+  if (p.situation && p.situation.relation) {
     lines.push('');
     lines.push('[현재 상황]');
-    if (p.situation.relation) lines.push('연애 상태: ' + p.situation.relation);
-    if (p.situation.job) lines.push('현재 직업: ' + p.situation.job);
-    if (p.situation.concern) lines.push('가장 궁금한 고민: ' + p.situation.concern);
+    lines.push('연애 상태: ' + p.situation.relation);
   }
   if (p.partner) {
     lines.push('');

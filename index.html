@@ -33,6 +33,12 @@
 <link rel="preload" as="image" href="assets/webp/hero-gumiho.webp" />
 <link rel="stylesheet" href="css/style.css" />
 
+<!-- 진입 방식 표시: 딥링크(?d=·?id=·?restore=)·테마 진입(?theme=)·다른 화면(#saju 등)이면
+     첫 페인트부터 인트로 오버레이를 숨긴다(깜빡임 방지). 일반 / 진입에서는 인트로가 HTML에 그대로 보인다. -->
+<script>
+(function(){try{var q=new URLSearchParams(location.search);var h=(location.hash||'').replace('#','');if(q.get('d')||q.get('id')||q.get('restore')||q.get('theme')||(h&&h!=='home'))document.documentElement.classList.add('skip-intro');}catch(e){}})();
+</script>
+
 <!-- =====================================================================
      Google AdSense — 승인 후 아래 두 곳의 주석을 해제하고
      ca-pub-XXXXXXXXXXXXXXXX 를 실제 게시자 ID로 바꾸세요.
@@ -82,7 +88,7 @@
         {
           "@type": "Question",
           "name": "출생지를 고르면 뭐가 달라지나요?",
-          "acceptedAnswer": { "@type": "Answer", "text": "사주는 그 지역의 실제 태양 위치로 시각을 판단합니다. 서울은 표준시(동경 135도)보다 약 32분 늦으므로, 태어난 시각이 시주 경계에 걸쳤다면 시주가 달라질 수 있습니다. 출생지를 고르면 그 차이를 분 단위로 반영합니다." }
+          "acceptedAnswer": { "@type": "Answer", "text": "사주는 그 지역의 실제 태양 위치로 시각을 판단합니다. 출생지는 나라로 고르며 기본값은 대한민국입니다. 대한민국은 서울(126.98°E) 기준으로 표준시(동경 135도)보다 약 32분 늦으므로, 태어난 시각이 시주 경계에 걸쳤다면 시주가 달라질 수 있습니다. 다른 나라는 수도·대표 도시의 경도로 같은 보정을 합니다." }
         },
         {
           "@type": "Question",
@@ -135,7 +141,10 @@
   <!-- ================= HOME ================= -->
   <main class="view active" id="view-home">
 
-    <section class="hero-wrap">
+    <!-- 테마별 맞춤 진입 화면 (/go → ?theme= 또는 홈 테마 카드 클릭) — JS가 채운다 -->
+    <section class="theme-entry" id="themeEntry" hidden aria-label="선택한 운세 안내"></section>
+
+    <section class="hero-wrap" id="homeHero">
       <img class="hero-art" src="assets/webp/hero-gumiho.webp" alt="" width="640" height="960" fetchpriority="high" />
       <div class="hero-grad"></div>
       <div class="hero-content">
@@ -145,7 +154,7 @@
         <div class="hero-actions">
           <button type="button" class="btn btn-pink" id="shrineOpenBtn" style="width:auto;padding:12px 20px;">구미호 신당으로 입장하기</button>
           <a class="btn btn-ghost" href="#saju">내 사주 바로 보기</a>
-          <a class="btn btn-ghost" href="columns.html">사주 읽는 법</a>
+          <a class="btn btn-ghost" href="#all">운세 고르기</a>
         </div>
         <div class="hero-dots" role="tablist" aria-label="소개 문구">
           <button class="dot active" type="button" aria-label="소개 1"></button>
@@ -165,18 +174,15 @@
       <span class="energy-score" id="energyScore" hidden><b>—</b><i>점</i><em></em></span>
     </button>
 
-    <!-- 사주 입력 (신당 인서트에서 '내 사주 보기'를 누르면 JS가 부드럽게 드러낸다) -->
+    <!-- 사주 입력 — 선택한 운세(테마) 하나에만 집중하는 공통 입력 폼 -->
     <section class="wrap sec" id="saju" hidden>
       <div class="panel">
         <div class="panel-head">
           <div>
-            <h2 class="panel-title">내 사주 만세력 계산</h2>
-            <p class="panel-desc">생년월일만 넣으면 여덟 글자와 오행, 대운까지 바로 나옵니다.</p>
+            <h2 class="panel-title" id="calcTitle">내 사주 만세력 계산</h2>
+            <p class="panel-desc" id="calcDesc">생년월일만 넣으면 평생운으로 집중 풀이합니다. 운세를 고르면 그 운세 하나만 풀어 드려요.</p>
           </div>
         </div>
-
-        <!-- /go 링크 허브의 ?theme= 테마로 들어오면 JS가 선택한 테마 안내를 채운다 -->
-        <p class="theme-pick" id="themePick" hidden></p>
 
         <form id="sajuForm" novalidate>
           <div class="form-row cols-2">
@@ -207,9 +213,11 @@
               </label>
             </div>
             <div>
-              <label for="birthCity">출생지 (진태양시 보정)</label>
-              <select id="birthCity"></select>
-              <p class="hint" id="cityNote">서울은 표준시보다 약 32분 늦은 태양시로 계산합니다. 전국 167개 시·군에서 고를 수 있고, 목록에서 한글 첫 글자를 치면 바로 찾아집니다.</p>
+              <label for="birthCity">출생지 (나라)</label>
+              <select id="birthCity">
+                <option value="kr" selected>대한민국 (서울 -32분)</option>
+              </select>
+              <p class="hint" id="cityNote">대한민국은 서울 대표 경도 기준으로 표준시보다 약 32분 늦은 태양시로 계산합니다.</p>
             </div>
           </div>
 
@@ -221,81 +229,35 @@
                 <button type="button" data-val="남">남성</button>
               </div>
             </div>
-            <div>
-              <label for="myMbti">내 MBTI (선택)</label>
-              <select id="myMbti"></select>
-              <p class="hint">알고 있으면 넣어 주세요. 사주로 추정한 유형과 비교해 드립니다.</p>
-            </div>
           </div>
-
-          <div class="form-row cols-2">
-            <div>
-              <label>혈액형 (선택)</label>
-              <div class="seg chip-seg" id="bloodSeg" role="group" aria-label="혈액형">
-                <button type="button" data-blood="A">A형</button>
-                <button type="button" data-blood="B">B형</button>
-                <button type="button" data-blood="O">O형</button>
-                <button type="button" data-blood="AB">AB형</button>
-                <button type="button" data-blood="">선택 안 함</button>
-              </div>
-              <p class="hint">A 신중함 · B 자유분방 · O 승부욕 · AB 합리주의. 재미로 보는 값이고, 5대 요소 올인원 진단에 함께 쓰입니다.</p>
-            </div>
-            <div>
-              <label for="userName">이름 · 닉네임 (선택)</label>
-              <input type="text" id="userName" maxlength="12" autocomplete="off" placeholder="부르고 싶은 이름" />
-              <p class="hint">넣으면 캐릭터가 이름을 부르고, 풀이 문장이 그 이름으로 시작해요.</p>
-            </div>
-          </div>
-
-          <div class="form-row">
-            <div>
-              <label>연애 상태 (선택)</label>
-              <div class="seg chip-seg" id="relationSeg" role="group" aria-label="연애 상태">
-                <button type="button" data-rel="솔로">솔로</button>
-                <button type="button" data-rel="연애중">연애중</button>
-                <button type="button" data-rel="기혼">기혼</button>
-                <button type="button" data-rel="돌싱">돌싱</button>
-              </div>
-            </div>
-          </div>
-          <div class="form-row">
-            <div>
-              <label>현재 직업 (선택)</label>
-              <div class="seg chip-seg" id="jobSeg" role="group" aria-label="현재 직업">
-                <button type="button" data-job="직장인">직장인</button>
-                <button type="button" data-job="프리랜서·전문직">프리랜서·전문직</button>
-                <button type="button" data-job="사업">사업</button>
-                <button type="button" data-job="취준생">취준생</button>
-                <button type="button" data-job="학생">학생</button>
-                <button type="button" data-job="무직·수험생">무직·수험생</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="form-row">
-            <div>
-              <label for="userConcern">가장 궁금한 고민 한 줄 (선택)</label>
-              <input type="text" id="userConcern" maxlength="60" autocomplete="off" placeholder="예: 이직을 해야 할지, 그 사람에게 연락해도 될지" />
-              <p class="hint">비워 두면 생년월일만으로 계산해요. 넣으면 그 고민이 풀이 문장과 AI 해설에 바로 반영됩니다.</p>
-            </div>
-          </div>
-
-          <details class="advanced" id="tarotBox">
-            <summary>운명의 타로 카드 뽑기 (선택) — 메이저 22장</summary>
-            <div class="tarot-tools">
-              <button type="button" class="btn btn-sm tarot-draw" id="tarotDrawBtn">✨ 오늘의 운명 카드 자동 추첨</button>
-              <span class="tarot-picked" id="tarotPicked">아직 뽑지 않았어요</span>
-            </div>
-            <div class="tarot-scroll" id="tarotPicker" role="listbox" aria-label="타로 카드 선택"></div>
-          </details>
 
           <div class="form-row" id="partnerRow" hidden>
             <div>
-              <label for="partnerDate">상대방 생년월일 (양력)</label>
+              <label for="partnerDate" id="partnerLabel">상대방 생년월일 (선택)</label>
               <input type="date" id="partnerDate" value="" min="1900-01-01" max="2100-12-31" />
-              <p class="hint">궁합·재회 주제에서만 사용합니다. 비워두면 내 사주만으로 읽습니다.</p>
+              <p class="hint" id="partnerHint">넣으면 상대와의 궁합까지 함께 계산해요. 비워 두면 내 사주만으로 읽습니다.</p>
             </div>
           </div>
+
+          <details class="advanced" id="optionalBox">
+            <summary>선택 정보 — MBTI · 연애 상태</summary>
+            <div class="form-row cols-2" style="margin-top:10px;">
+              <div>
+                <label for="myMbti">내 MBTI (선택)</label>
+                <select id="myMbti"></select>
+                <p class="hint">알고 있으면 넣어 주세요. 사주로 추정한 유형과 비교해 해설에 반영합니다.</p>
+              </div>
+              <div>
+                <label>연애 상태 (선택)</label>
+                <div class="seg chip-seg" id="relationSeg" role="group" aria-label="연애 상태">
+                  <button type="button" data-rel="솔로">솔로</button>
+                  <button type="button" data-rel="연애중">연애중</button>
+                  <button type="button" data-rel="기혼">기혼</button>
+                  <button type="button" data-rel="돌싱">돌싱</button>
+                </div>
+              </div>
+            </div>
+          </details>
 
           <details class="advanced">
             <summary>고급 설정 (자시 처리 · 표준시 보정)</summary>
@@ -315,15 +277,15 @@
               </label>
               <label class="checkline" for="dst">
                 <input type="checkbox" id="dst" checked />
-                <span>서머타임 자동 보정. 1948~1960년·1987~1988년 여름에 태어났다면 기록된 시각은 1시간 앞당겨진 시계입니다.</span>
+                <span>서머타임 자동 보정(대한민국 한정). 1948~1960년·1987~1988년 여름에 태어났다면 기록된 시각은 1시간 앞당겨진 시계입니다.</span>
               </label>
             </div>
           </details>
 
           <button type="submit" class="btn btn-pink" id="calcBtn">내 사주 보기 · 무료 계산</button>
           <p class="form-error" id="formError" role="alert"></p>
-          <p class="hint" id="priceHint">계산 결과·오늘의 기운(5장 전체)은 무료입니다. 유료 19개 테마는 <strong>맛보기 티저</strong>만 보이고, 1장 나머지·2~5장 전체 풀이와 1:1 질문은 유료예요 — 첫 테마는 <strong>첫 체험 990원</strong>, 단건 정가 6,900~9,900원, 5테마 패스 14,900원 · 전체 자유 패스 29,900원.</p>
-          <p class="hint" id="consentNotice">입력한 생년월일·시각은 이 브라우저에서만 계산되며 서버로 전송되지 않습니다. ‘내 사주 보기’를 누르면 <a href="privacy.html" style="color:var(--muted);text-decoration:underline;">개인정보처리방침</a>과 <a href="terms.html" style="color:var(--muted);text-decoration:underline;">이용약관</a>의 안내에 동의한 것으로 봅니다. AI 해설을 요청할 때만 질문·고민과 계산 요약(이름 제외)이 전송됩니다.</p>
+          <p class="hint" id="priceHint">만세력 계산과 오늘의 기운은 무료입니다. 심층 테마는 맛보기 티저가 먼저 보이고, 전체 풀이는 첫 체험 990원 또는 패스로 열 수 있어요.</p>
+          <p class="hint" id="consentNotice">입력한 생년월일·시각은 이 브라우저에서만 계산되며 서버로 전송되지 않습니다. 계산하기를 누르면 <a href="privacy.html" style="color:var(--muted);text-decoration:underline;">개인정보처리방침</a>과 <a href="terms.html" style="color:var(--muted);text-decoration:underline;">이용약관</a>의 안내에 동의한 것으로 봅니다. AI 해설을 요청할 때만 질문과 계산 요약이 전송됩니다.</p>
         </form>
       </div>
     </section>
@@ -331,6 +293,8 @@
     <!-- 테마 섹션 (JS 렌더) -->
     <div id="sectionsContainer"></div>
 
+    <!-- 홈 소개·예시·FAQ (테마 진입 화면에서는 숨김) -->
+    <div id="homeExtras">
     <!-- 광고 -->
     <div class="wrap">
       <!-- AdSense 광고 슬롯 1 (홈 중간) — 승인 후 주석 해제
@@ -348,7 +312,7 @@
       </div>
       <div class="panel">
         <p style="font-size:14px;font-weight:800;margin:0 0 2px;">청산도사(할아버지 구미호) · 평생운</p>
-        <p style="font-size:11.5px;color:var(--muted);margin:0 0 10px;">예시 인물 · 2003년 5월 18일 09시, 서울</p>
+        <p style="font-size:11.5px;color:var(--muted);margin:0 0 10px;">예시 인물 · 2003년 5월 18일 09시, 대한민국</p>
         <div class="kw-row">
           <span class="kw">신금 일간</span><span class="kw">토 과다</span><span class="kw">정인 우세</span>
         </div>
@@ -374,7 +338,7 @@
         <h3 style="font-size:14px;margin:0 0 6px;">음력 생일인데 그대로 넣어도 되나요?</h3>
         <p style="margin:0 0 14px;">네. 달력 기준에서 <strong>음력</strong> 또는 <strong>음력 · 윤달</strong>을 고르고 음력 생일을 그대로 넣으면 됩니다. 한국천문연구원 음양력 자료를 바탕으로 한 표로 양력으로 바꿔 계산하고, 변환된 양력 날짜를 화면에 함께 보여 드립니다. 1900~2050년 음력을 지원하며, 윤달이 없는 해에 윤달을 넣으면 그 해의 윤달이 몇 월인지 알려 드립니다.</p>
         <h3 style="font-size:14px;margin:0 0 6px;">출생지를 고르면 뭐가 달라지나요?</h3>
-        <p style="margin:0 0 14px;">사주는 그 지역의 실제 태양 위치로 시각을 판단합니다. 서울은 표준시(동경 135도)보다 약 32분 늦으므로, 태어난 시각이 시주 경계에 걸쳤다면 시주가 달라질 수 있습니다. 출생지를 고르면 그 차이를 분 단위로 반영합니다.</p>
+        <p style="margin:0 0 14px;">사주는 그 지역의 실제 태양 위치로 시각을 판단합니다. 출생지는 나라로 고르며 기본값은 대한민국입니다. 대한민국은 서울(126.98°E) 기준으로 표준시(동경 135도)보다 약 32분 늦으므로, 태어난 시각이 시주 경계에 걸쳤다면 시주가 달라질 수 있습니다. 다른 나라는 수도·대표 도시의 경도로 같은 보정을 합니다.</p>
         <h3 style="font-size:14px;margin:0 0 6px;">태어난 시각을 모르면요?</h3>
         <p style="margin:0 0 14px;">시간 모름을 고르면 여섯 글자로 계산합니다. 일간·월주·오행은 그대로 나오고 시주만 빠집니다. 자정 무렵 태어났다면 두 경우를 모두 넣어 일주가 달라지는지 확인해 보세요.</p>
         <h3 style="font-size:14px;margin:0 0 6px;">같은 날 태어났는데 결과가 달라질 수 있나요?</h3>
@@ -387,12 +351,13 @@
         <p style="margin:0;">아니요. 회원가입과 로그인 없이 바로 계산합니다. 생년월일과 시각 원본은 서버로 보내지 않고 기기 안에서만 쓰며, 보관함도 내 브라우저 저장소에만 남습니다.</p>
       </div>
     </section>
+    </div><!-- /homeExtras -->
   </main>
 
   <!-- ================= ALL ================= -->
   <main class="view" id="view-all">
     <div class="wrap" style="padding-top:20px;">
-      <h2 class="sec-title" style="font-size:20px;margin-bottom:6px;">전체 사주 20가지</h2>
+      <h2 class="sec-title" style="font-size:20px;margin-bottom:6px;">전체 운세 20가지</h2>
       <p class="sec-desc">질문을 고르면 그 질문에 맞는 캐릭터가 내 사주를 읽어줍니다.</p>
       <div class="theme-grid" id="allGrid"></div>
       <div class="ad-slot" style="margin-top:24px;">광고 영역 · Google AdSense</div>
@@ -429,28 +394,30 @@
 
   <nav class="bottom-nav" aria-label="하단 메뉴">
     <button type="button" class="nav-btn active" data-tab="home"><span class="ico">⌂</span>홈</button>
-    <button type="button" class="nav-btn" data-tab="all"><span class="ico">⊞</span>전체 사주</button>
+    <button type="button" class="nav-btn" data-tab="all"><span class="ico">⊞</span>전체 운세</button>
     <button type="button" class="nav-btn" data-tab="saju"><span class="ico">▥</span>내 사주</button>
     <button type="button" class="nav-btn" data-tab="saved"><span class="ico">▤</span>보관함</button>
   </nav>
 </div>
 
 <!-- ================= 구미호 신당 입장 오프닝 ================= -->
-<div class="shrine" id="shrineIntro" hidden role="dialog" aria-modal="true" aria-label="구미호 신당 입장">
+<!-- 인트로는 HTML에 정적으로 들어 있어 자바스크립트·영상 없이도 첫 페인트부터 바로 보인다.
+     (인스타 인앱 브라우저·저전력 모드처럼 자동재생이 막혀도 포스터 이미지와 문구가 그대로 뜬다.)
+     딥링크·테마 진입은 head 의 skip-intro 스크립트가 첫 페인트 전에 숨긴다. -->
+<div class="shrine" id="shrineIntro" role="dialog" aria-modal="true" aria-label="구미호 신당 입장">
   <div class="shrine-glow" aria-hidden="true"></div>
   <div class="shrine-vignette" aria-hidden="true"></div>
 
   <div class="shrine-card">
-    <div class="shrine-art">
-      <!-- v3 스토리 영상(9:16, 24초). 소리는 영상에 BGM·대사가 함께 들어 있어 인서트 동안 shrine-bgm.mp3는 멈춘다.
-           진입하자마자 정지 화면 없이 바로 재생된다 — 브라우저 자동재생 정책상 muted · autoplay로 시작하고,
-           화면 첫 터치(또는 소리 버튼) 순간 muted=false로 소리를 켠다.
-           data-src는 인서트를 실제로 열 때 붙인다 — ?d=·?id=·?restore= 딥링크 진입에서는 영상을 받지 않는다. -->
-      <video id="shrineVideo" class="shrine-video" poster="assets/webp/hero-gumiho.webp" muted autoplay loop playsinline preload="none" data-src="assets/gumiho-story.mp4" width="720" height="1280" aria-label="신당으로 들어서는 구미호의 이야기 영상">
-        <img src="assets/hero-gumiho.png" alt="구미호 신당" width="667" height="1000" />
-      </video>
+    <div class="shrine-art" id="shrineArt">
+      <!-- 포스터 이미지가 항상 먼저 보이고, 영상은 실제 재생(playing)이 시작될 때만 포스터 위로 올라온다.
+           v3 스토리 영상(9:16, 24초)에는 BGM·대사가 함께 들어 있어 인서트 동안 shrine-bgm.mp3는 멈춘다.
+           data-src는 인트로를 실제로 열 때 붙인다 — 딥링크 진입에서는 영상을 받지 않는다. -->
+      <img class="shrine-poster" id="shrinePoster" src="assets/webp/hero-gumiho.webp" alt="구미호 신당" width="720" height="1280" fetchpriority="high" decoding="async" />
+      <video id="shrineVideo" class="shrine-video" muted autoplay loop playsinline preload="none" data-src="assets/gumiho-story.mp4" width="720" height="1280" aria-hidden="true"></video>
     </div>
 
+    <button type="button" class="shrine-skip" id="shrineSkip">건너뛰기</button>
     <button type="button" class="sound-toggle shrine-sound" id="shrineSound" aria-pressed="false" aria-label="영상 소리 켜기 또는 끄기">🔊 소리 켜기</button>
 
     <div class="shrine-stage" id="shrineStage">

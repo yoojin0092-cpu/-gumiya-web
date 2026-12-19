@@ -292,6 +292,30 @@
     '경상북도', '경상남도', '제주특별자치도'
   ];
 
+  // 나라별 대표 경도 보정 — input 시각을 그 나라 표준시(대표 표준자오선)로 적은 값으로 보고,
+  // 수도·대표 도시 경도와 표준자오선의 차이를 분으로 환산한다. minutes = round((경도 − 표준자오선) × 4)
+  //  · 대한민국은 기존 서울(126.98°E, 135°E 기준 −32분)과 같은 값이다.
+  //  · 기타 국가는 보정하지 않는다(0분).
+  var COUNTRIES = [
+    { key: 'kr', name: '대한민국', rep: '서울', longitude: 126.98, std: 135, minutes: -32 },
+    { key: 'us', name: '미국', rep: '워싱턴 D.C.', longitude: -77.04, std: -75, minutes: -8 },
+    { key: 'jp', name: '일본', rep: '도쿄', longitude: 139.69, std: 135, minutes: 19 },
+    { key: 'cn', name: '중국', rep: '베이징', longitude: 116.41, std: 120, minutes: -14 },
+    { key: 'ca', name: '캐나다', rep: '오타와', longitude: -75.70, std: -75, minutes: -3 },
+    { key: 'au', name: '호주', rep: '캔버라', longitude: 149.13, std: 150, minutes: -3 },
+    { key: 'gb', name: '영국', rep: '런던', longitude: -0.13, std: 0, minutes: -1 },
+    { key: 'nz', name: '뉴질랜드', rep: '웰링턴', longitude: 174.78, std: 180, minutes: -21 },
+    { key: 'vn', name: '베트남', rep: '하노이', longitude: 105.85, std: 105, minutes: 3 },
+    { key: 'ph', name: '필리핀', rep: '마닐라', longitude: 120.98, std: 120, minutes: 4 },
+    { key: 'th', name: '태국', rep: '방콕', longitude: 100.50, std: 105, minutes: -18 },
+    { key: 'other', name: '기타 국가', rep: '', longitude: 135, std: 135, minutes: 0 }
+  ];
+
+  function countryByKey(key) {
+    for (var i = 0; i < COUNTRIES.length; i++) if (COUNTRIES[i].key === key) return COUNTRIES[i];
+    return null;
+  }
+
   function cityByKey(key) {
     for (var i = 0; i < CITIES.length; i++) if (CITIES[i].key === key) return CITIES[i];
     return null;
@@ -1325,44 +1349,6 @@
   }
 
 
-  /* ------------------------------------------------------------------ *
-   * 7-b. 별자리 (양력 생일 → 12성좌 · 서양 4원소)
-   * ------------------------------------------------------------------ */
-
-  var ZODIAC = [
-    { key: 'aries', ko: '양자리', en: 'Aries', icon: '♈', el: '불', ruler: '화성', from: [3, 21], to: [4, 19] },
-    { key: 'taurus', ko: '황소자리', en: 'Taurus', icon: '♉', el: '땅', ruler: '금성', from: [4, 20], to: [5, 20] },
-    { key: 'gemini', ko: '쌍둥이자리', en: 'Gemini', icon: '♊', el: '공기', ruler: '수성', from: [5, 21], to: [6, 21] },
-    { key: 'cancer', ko: '게자리', en: 'Cancer', icon: '♋', el: '물', ruler: '달', from: [6, 22], to: [7, 22] },
-    { key: 'leo', ko: '사자자리', en: 'Leo', icon: '♌', el: '불', ruler: '태양', from: [7, 23], to: [8, 22] },
-    { key: 'virgo', ko: '처녀자리', en: 'Virgo', icon: '♍', el: '땅', ruler: '수성', from: [8, 23], to: [9, 22] },
-    { key: 'libra', ko: '천칭자리', en: 'Libra', icon: '♎', el: '공기', ruler: '금성', from: [9, 23], to: [10, 22] },
-    { key: 'scorpio', ko: '전갈자리', en: 'Scorpio', icon: '♏', el: '물', ruler: '명왕성', from: [10, 23], to: [11, 22] },
-    { key: 'sagittarius', ko: '사수자리', en: 'Sagittarius', icon: '♐', el: '불', ruler: '목성', from: [11, 23], to: [12, 21] },
-    { key: 'capricorn', ko: '염소자리', en: 'Capricorn', icon: '♑', el: '땅', ruler: '토성', from: [12, 22], to: [1, 19] },
-    { key: 'aquarius', ko: '물병자리', en: 'Aquarius', icon: '♒', el: '공기', ruler: '천왕성', from: [1, 20], to: [2, 18] },
-    { key: 'pisces', ko: '물고기자리', en: 'Pisces', icon: '♓', el: '물', ruler: '해왕성', from: [2, 19], to: [3, 20] }
-  ];
-
-  /** 양력 (y, m, d) → 별자리. 경계일은 그 날 포함. */
-  function zodiacOf(y, m, d) {
-    var md = m * 100 + d;
-    for (var i = 0; i < ZODIAC.length; i++) {
-      var z = ZODIAC[i];
-      var a = z.from[0] * 100 + z.from[1];
-      var b = z.to[0] * 100 + z.to[1];
-      var hit = a <= b ? (md >= a && md <= b) : (md >= a || md <= b);
-      if (hit) {
-        return {
-          key: z.key, ko: z.ko, en: z.en, icon: z.icon, el: z.el, ruler: z.ruler,
-          from: z.from, to: z.to,
-          rangeText: z.from[0] + '월 ' + z.from[1] + '일 ~ ' + z.to[0] + '월 ' + z.to[1] + '일'
-        };
-      }
-    }
-    return { key: 'capricorn', ko: '염소자리', en: 'Capricorn', icon: '♑', el: '땅', ruler: '토성', from: [12, 22], to: [1, 19], rangeText: '12월 22일 ~ 1월 19일' };
-  }
-
   /** 특정 양력 날짜의 일진 (행운의 날 계산에 쓴다) */
   function dayGanzhi(y, m, d) {
     var dn = dayNumber(y, m, d);
@@ -1417,8 +1403,6 @@
     civilFromJD: civilFromJD,
     dayNumber: dayNumber,
     dayGanzhi: dayGanzhi,
-    zodiacOf: zodiacOf,
-    zodiacs: ZODIAC,
     koreaOffsetHours: koreaOffsetHours,
     deltaTSeconds: deltaTSeconds,
     sunApparentLongitude: sunApparentLongitude,
@@ -1427,6 +1411,8 @@
     cityByKey: cityByKey,
     cityGroups: cityGroups,
     provinces: PROVINCES,
+    countries: COUNTRIES,
+    countryByKey: countryByKey,
     jaModes: JA_MODES,
     jaModeInfo: jaModeInfo,
     normalizeJaMode: normalizeJaMode,

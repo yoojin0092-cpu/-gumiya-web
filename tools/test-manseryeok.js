@@ -443,6 +443,27 @@ IPCHUN.forEach(function (row) {
     noCorr.flags.longitudeMin + '/' + seoulSame.flags.longitudeMin);
 }
 
+/* ---------------- 10-b. 나라별 출생지(기본 대한민국) ---------------- */
+{
+  const cs = M.countries || [];
+  ok('나라 목록 8개 이상', cs.length >= 8, String(cs.length));
+  const kr = M.countryByKey('kr'), us = M.countryByKey('us'), jp = M.countryByKey('jp'), other = M.countryByKey('other');
+  ok('기본 나라 = 대한민국 · 서울 기준 −32분', !!kr && kr.name === '대한민국' && kr.minutes === -32, JSON.stringify(kr));
+  ['us', 'jp', 'cn', 'ca', 'au', 'gb', 'other'].forEach((k, i) => ok('요청 나라 목록 ' + (i + 1) + ': ' + k, !!M.countryByKey(k)));
+  ok('나라별 대표 경도 보정 = round((경도 − 표준자오선) × 4)', cs.every((c) => c.minutes === Math.round((c.longitude - c.std) * 4)),
+    cs.map((c) => c.key + ':' + c.minutes).join(','));
+  ok('기타 국가는 경도 보정 0분', other && other.minutes === 0);
+  ok('미국·일본 방향이 서로 반대', us.minutes < 0 && jp.minutes > 0, us.minutes + '/' + jp.minutes);
+  ok('나라 보정으로 시주가 달라지는 시각 존재', (function () {
+    for (let h = 0; h < 24; h++) for (let mi = 0; mi < 60; mi += 5) {
+      const a = M.compute({ year: 1990, month: 6, day: 15, hour: h, minute: mi, gender: '여' }, { jaMode: 'josi', longitudeMin: kr.minutes, applyDst: false });
+      const b = M.compute({ year: 1990, month: 6, day: 15, hour: h, minute: mi, gender: '여' }, { jaMode: 'josi', longitudeMin: jp.minutes, applyDst: false });
+      if (a.ganzhi.hour !== b.ganzhi.hour) return true;
+    }
+    return false;
+  })());
+}
+
 /* ---------------- 11. 사주 × MBTI ---------------- */
 {
   const C = require(path.join(__dirname, '..', 'js', 'content.js'));
@@ -642,25 +663,22 @@ IPCHUN.forEach(function (row) {
 
   const withSit = C.buildReading(s, theme, {
     currentYear: 2026,
-    situation: { name: '유진', relation: '연애중', job: '프리랜서·전문직', concern: '그 사람에게 다시 연락해도 될까요' }
+    situation: { relation: '연애중' }
   });
   const text = flat(withSit);
-  ok('이름이 도입부에 반영', text.indexOf('유진님') >= 0);
   ok('연애 상태가 문장에 반영', text.indexOf('지금 만나는 사람이 있다고 하셨죠') >= 0);
-  ok('직업이 문장에 반영', text.indexOf('내 이름으로 일을 받고 있다고 하셨죠') >= 0);
-  ok('고민 한 줄이 문장에 반영', text.indexOf('그 사람에게 다시 연락해도 될까요') >= 0);
-  ok('상황 요약이 1장에 노출', /지금은 연애중 · 프리랜서·전문직 자리라고 하셨죠/.test(withSit.chapters[0].body.join(' ')));
-  ok('상황이 결과 객체에 담김', withSit.situation.name === '유진' && withSit.situation.relation === '연애중');
+  ok('상황 요약이 1장에 노출', /지금은 연애중 자리라고 하셨죠/.test(withSit.chapters[0].body.join(' ')));
+  ok('상황이 결과 객체에 담김', withSit.situation.relation === '연애중' && !('name' in withSit.situation) && !('job' in withSit.situation) && !('concern' in withSit.situation));
 
   const noSit = C.buildReading(s, theme, { currentYear: 2026 });
   ok('상황을 비우면 원래 문장', flat(noSit).indexOf('하셨죠') < 0, '');
   ok('상황 없으면 situation 비어 있음', Object.keys(noSit.situation).length === 0);
 
   const norm = C.normalizeSituation({ name: '  유진  ', relation: '이혼', job: '직장인', concern: 'x'.repeat(120) });
-  ok('잘못된 선택값은 버림', norm.relation === undefined && norm.job === '직장인');
-  ok('이름 공백 정리', norm.name === '유진');
-  ok('고민 길이 제한 60자', norm.concern.length === 60, String(norm.concern.length));
-  ok('연애·직업 선택지', C.relationOptions.length === 4 && C.jobOptions.length === 6);
+  ok('닉네임·직업·고민은 받지 않는다', norm.name === undefined && norm.job === undefined && norm.concern === undefined && Object.keys(norm).length === 0);
+  ok('잘못된 연애 상태 값은 버림', C.normalizeSituation({ relation: '연애중' }).relation === '연애중' && C.normalizeSituation({ relation: '이혼' }).relation === undefined);
+  ok('연애 상태 선택지 4종', C.relationOptions.length === 4);
+  ok('타로·별자리·올인원은 서비스에서 제거', C.tarotDraw === undefined && C.allInOne === undefined && C.bloodTypes === undefined && C.zodiacProfile === undefined && M.zodiacOf === undefined);
 
   // 티저 · FAQ
   let teaserMiss = 0, faqMiss = 0, maskMiss = 0;
@@ -713,9 +731,10 @@ IPCHUN.forEach(function (row) {
   ok('월운 결 계산', rows.every((m) => m.tone && m.advice && typeof m.score === 'number'));
   ok('월운 첫 달 = 인월', rows[0].ganZhi === '임인', rows[0].ganZhi);
 
-  // 스토리 프리뷰
+  // 스토리 프리뷰 — 닉네임 입력을 받지 않으므로 항상 '손님' 인트로
   const pv = C.buildPreview(s, theme, { currentYear: 2026, situation: { name: '유진', relation: '솔로' } });
-  ok('프리뷰 인트로 이름', pv.intro.title === '유진님, 오셨어요', pv.intro.title);
+  ok('프리뷰 인트로 이름(닉네임 없음)', pv.intro.title === '손님, 오셨어요', pv.intro.title);
+  ok('프리뷰에 이름·직업·고민 미반영', pv.beats.every((b) => b.text.indexOf('유진') < 0 && b.text.indexOf('직장인') < 0));
   ok('프리뷰 독백 6개 이상', pv.beats.length >= 6, String(pv.beats.length));
   ok('프리뷰 문장 모두 채워짐', pv.beats.every((b) => b.label && b.text.length > 10));
   ok('결정적 해 공개 훅', pv.close.line.indexOf('문을 닫고') >= 0, pv.close.line);
@@ -750,31 +769,6 @@ IPCHUN.forEach(function (row) {
 /* ---------------- 13. 별자리 · 크로스 · 추천 · 궁합 · 월운 · 올인원 ---------------- */
 {
   const C = require(path.join(__dirname, '..', 'js', 'content.js'));
-
-  /* 13-1. 별자리 12성좌 경계 */
-  const ZODIAC_BOUNDS = [
-    [3, 21, '양자리'], [4, 19, '양자리'], [4, 20, '황소자리'], [5, 20, '황소자리'],
-    [5, 21, '쌍둥이자리'], [6, 21, '쌍둥이자리'], [6, 22, '게자리'], [7, 22, '게자리'],
-    [7, 23, '사자자리'], [8, 22, '사자자리'], [8, 23, '처녀자리'], [9, 22, '처녀자리'],
-    [9, 23, '천칭자리'], [10, 22, '천칭자리'], [10, 23, '전갈자리'], [11, 22, '전갈자리'],
-    [11, 23, '사수자리'], [12, 21, '사수자리'], [12, 22, '염소자리'], [1, 19, '염소자리'],
-    [1, 20, '물병자리'], [2, 18, '물병자리'], [2, 19, '물고기자리'], [3, 20, '물고기자리']
-  ];
-  ZODIAC_BOUNDS.forEach(function (b) {
-    const got = M.zodiacOf(1993, b[0], b[1]);
-    ok('별자리 경계 ' + b[0] + '/' + b[1] + ' = ' + b[2], got.ko === b[2], got.ko);
-  });
-  const yearSigns = {};
-  for (let mm = 1; mm <= 12; mm++) {
-    for (let dd = 1; dd <= 28; dd++) yearSigns[M.zodiacOf(1993, mm, dd).ko] = 1;
-  }
-  ok('한 해에 12성좌가 모두 나온다', Object.keys(yearSigns).length === 12, String(Object.keys(yearSigns).length));
-  const zEls = {};
-  M.zodiacs.forEach(function (z) { zEls[z.el] = 1; });
-  ok('서양 4원소(불·땅·공기·물)', Object.keys(zEls).length === 4 &&
-    zEls['불'] && zEls['땅'] && zEls['공기'] && zEls['물'], Object.keys(zEls).join(','));
-  ok('별자리 수호성 채워짐', M.zodiacs.every(function (z) { return z.ruler && z.ruler.length > 0; }));
-  ok('별자리 기간 문구', /월 \d+일/.test(M.zodiacOf(1993, 10, 22).rangeText), M.zodiacOf(1993, 10, 22).rangeText);
 
   /* 13-2. 사주 × MBTI 크로스 */
   const s = M.compute({ year: 1993, month: 10, day: 22, hour: 8, minute: 0, timeUnknown: false, gender: '여' }, { jaMode: 'josi' });
@@ -868,28 +862,6 @@ IPCHUN.forEach(function (row) {
   ok('연간 변수 문장', an.variable.length > 20);
   ok('2027 간지 = 정미', an.ganZhi === '정미', an.ganZhi);
 
-  /* 13-6. 별자리 · 혈액형 · 타로 올인원 */
-  const ai = C.allInOne(s, { mbti: 'ENFP', blood: 'A', tarotNo: 13 });
-  ok('올인원 5개 뱃지', ai.badges.length === 5, String(ai.badges.length));
-  ok('올인원 뱃지 5종', ai.badges.map(function (b) { return b.key; }).join(',') === 'saju,zodiac,blood,mbti,tarot');
-  ok('올인원 별자리 = 생일 별자리', ai.zodiac.ko === M.zodiacOf(1993, 10, 22).ko, ai.zodiac.ko);
-  ok('올인원 시너지 점수 40~94', ai.score >= 40 && ai.score <= 94, String(ai.score));
-  ok('올인원 해설 5줄 이상', ai.lines.length >= 5, String(ai.lines.length));
-  ok('올인원 타로 반영', ai.badges[4].value.indexOf('죽음') >= 0, ai.badges[4].value);
-  ok('올인원 혈액형 반영', ai.badges[2].value.indexOf('A형') >= 0, ai.badges[2].value);
-  const aiNo = C.allInOne(s, { mbti: 'ENFP' });
-  ok('혈액형·타로 비우면 안내', aiNo.badges[2].value === '선택 안 함' && aiNo.badges[4].value === '뽑기 전',
-    aiNo.badges[2].value + '/' + aiNo.badges[4].value);
-  ok('타로 메이저 22장', C.tarotMajor.length === 22, String(C.tarotMajor.length));
-  ok('타로 카드 이름 고유', new Set(C.tarotMajor.map(function (c) { return c.ko; })).size === 22);
-  ok('타로 카드 0~21 연속', C.tarotMajor.every(function (c, i) { return c.no === i; }));
-  const drawDate = new Date(2026, 11, 16);
-  ok('같은 날 같은 카드', C.tarotDraw(s, drawDate).no === C.tarotDraw(s, drawDate).no);
-  ok('카드 번호 0~21', C.tarotDraw(s, drawDate).no >= 0 && C.tarotDraw(s, drawDate).no <= 21);
-  ok('혈액형 4종 프로필', C.bloodTypes.length === 4 && C.bloodTypes.every(function (b) { return b.self && b.love && b.caution; }));
-  const lunar = M.compute({ year: 1993, month: 9, day: 8, hour: 14, minute: 15, timeUnknown: false, gender: '여', calendar: 'lunar' }, { jaMode: 'josi' });
-  ok('음력 입력도 양력 생일로 별자리', C.allInOne(lunar, {}).zodiac.ko === M.zodiacOf(1993, 10, 22).ko,
-    C.allInOne(lunar, {}).zodiac.ko);
 }
 
 

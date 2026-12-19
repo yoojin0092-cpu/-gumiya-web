@@ -423,69 +423,31 @@
   });
 
   /* ================================================================== *
-   * 2-c. 현재 상황 — 이름(선택) · 연애 상태 · 현재 직업 · 고민 한 줄
-   *   · 모두 선택 입력이다. 넣으면 문장이 그 자리에서 바뀌고, 비우면 원래 문장으로 돌아간다.
-   *   · 생년월일 원문은 여전히 전송하지 않는다. 이름도 화면 안에서만 쓰고 AI로 보내지 않는다.
+   * 2-c. 연애 상태(선택) — 넣으면 문장이 그 자리에서 바뀌고, 비우면 원래 문장으로 돌아간다.
    * ================================================================== */
   var RELATION_OPTIONS = ['솔로', '연애중', '기혼', '돌싱'];
-  var JOB_OPTIONS = ['직장인', '프리랜서·전문직', '사업', '취준생', '학생', '무직·수험생'];
 
   function normalizeSituation(sit) {
     sit = sit || {};
     var out = {};
-    var name = String(sit.name || '').replace(/\s+/g, ' ').trim().slice(0, 12);
-    if (name) out.name = name;
     if (RELATION_OPTIONS.indexOf(sit.relation) >= 0) out.relation = sit.relation;
-    if (JOB_OPTIONS.indexOf(sit.job) >= 0) out.job = sit.job;
-    var concern = String(sit.concern || '').replace(/\s+/g, ' ').trim().slice(0, 60);
-    if (concern) out.concern = concern;
     return out;
   }
 
-  /** 현재 상황을 풀이 문장으로 — 사주의 실제 글자 수와 엮어 쓴다 */
+  /** 연애 상태를 풀이 문장으로 — 사주의 실제 글자 수와 엮어 쓴다 */
   function situationLines(saju, theme, sit, tg) {
     var out = [];
-    if (!sit || (!sit.relation && !sit.job && !sit.concern)) return out;
+    if (!sit || !sit.relation) return out;
     var tgx = tg || weightedGods(saju);
     var male = saju.input.gender === '남';
     var spouseC = Math.round((tgx.count(male ? 'pyeongjae' : 'pyeongwan') + tgx.count(male ? 'jeongjae' : 'jeonggwan')) * 10) / 10;
-    var gwanC = Math.round((tgx.count('jeonggwan') + tgx.count('pyeongwan')) * 10) / 10;
-    var sikC = Math.round((tgx.count('siksin') + tgx.count('sanggwan')) * 10) / 10;
-    var jaeC = Math.round((tgx.count('pyeonjae') + tgx.count('jeongjae')) * 10) / 10;
-    var inC = Math.round((tgx.count('jeongin') + tgx.count('pyeonin')) * 10) / 10;
-
-    if (sit.relation) {
-      var relMap = {
-        '솔로': '지금은 혼자라고 하셨죠. 이 사주는 배우자 자리가 ' + wNum(spouseC) + '자리라 인연이 기다려서 오기보다 움직여서 만들어지는 쪽입니다. 소개를 받는 자리, 같은 자리에서 반복해서 만나는 사람이 먼저입니다.',
-        '연애중': '지금 만나는 사람이 있다고 하셨죠. 이 사주는 배우자 자리가 ' + wNum(spouseC) + '자리라 관계의 온도가 오르면 속도를 내고, 내려가면 말수가 줄어듭니다. 그 침묵을 상대는 식는 신호로 읽습니다.',
-        '기혼': '이미 함께 사는 사람이 있다고 하셨죠. 이 사주는 정은 많은데 표현을 아껴서, 같은 집에 살아도 서운함이 말없이 쌓이는 자리가 있습니다.',
-        '돌싱': '한 번 정리한 뒤의 자리라고 하셨죠. 이 사주는 끝낸 뒤에야 제 감정을 알아채는 편이라, 다음 사람보다 내 회복 순서가 먼저입니다.'
-      };
-      if (relMap[sit.relation]) out.push(relMap[sit.relation]);
-    }
-
-    if (sit.job) {
-      var jobMap = {
-        '직장인': '지금은 직장인이라고 하셨죠. 이 사주는 관성(책임과 자리)이 ' + wNum(gwanC) + '자리라 남이 정한 틀 안에서 버티는 힘이 있습니다. 다만 그 틀이 나를 설명해 주지 못하는 날이 오면 답답해집니다.',
-        '프리랜서·전문직': '내 이름으로 일을 받고 있다고 하셨죠. 표현하고 만들어 내는 힘(식상)이 ' + wNum(sikC) + '자리라 결과물로 증명하는 자리가 맞습니다. 대신 수입의 리듬이 흔들리는 달에는 결정을 서두르지 마세요.',
-        '사업': '내가 판을 만들고 있다고 하셨죠. 돈의 구조를 보는 글자(재성)가 ' + wNum(jaeC) + '자리라 버는 통로는 계산에 나옵니다. 문제는 버는 힘보다 새는 곳입니다.',
-        '취준생': '아직 문을 두드리는 중이라고 하셨죠. 이 사주는 관성이 ' + wNum(gwanC) + '자리라 자리를 얻는 데 시간이 걸리는 대신, 한 번 들어가면 오래 갑니다.',
-        '학생': '아직 배우는 중이라고 하셨죠. 이 사주는 인성(배움과 보호)이 ' + wNum(inC) + '자리라 준비가 길어지는 대신, 한 번 붙으면 오래 남습니다. 지금은 결과보다 재료를 모으는 구간입니다.',
-        '무직·수험생': '지금은 쉬는 구간이라고 하셨죠. 이 사주는 기운이 ' + saju.strength.label + josa(saju.strength.label, '이라/라') + ' 회복 없이 밀면 먼저 지칩니다. 다음 문을 두드릴 때를 세운으로 잡는 게 좋습니다.'
-      };
-      if (jobMap[sit.job]) out.push(jobMap[sit.job]);
-    }
-
-    if (sit.concern) {
-      var keys = keyGodKey(theme.focus, saju.input.gender);
-      var kc = Math.round((tgx.count(keys[0]) + tgx.count(keys[1])) * 10) / 10;
-      var gloss = {
-        love: '인연의 자리', money: '돈의 자리', work: '일과 자리',
-        health: '몸의 자리', clean: '끊는 자리', fate: '큰 흐름', daily: '오늘의 자리'
-      }[theme.focus] || '이 주제의 자리';
-      out.push('적어 주신 고민은 "' + sit.concern + '"입니다. 이 사주에서 ' + gloss + josa(gloss, '을/를') + ' 보는 글자는 ' + wNum(kc) + '자리라, 그 고민은 ' +
-        (kc >= 2 ? '판이 아니라 순서에서 막혀 있는 상태입니다' : '채워지지 않은 자리가 되풀이되는 상태입니다') + '.');
-    }
+    var relMap = {
+      '솔로': '지금은 혼자라고 하셨죠. 이 사주는 배우자 자리가 ' + wNum(spouseC) + '자리라 인연이 기다려서 오기보다 움직여서 만들어지는 쪽입니다. 소개를 받는 자리, 같은 자리에서 반복해서 만나는 사람이 먼저입니다.',
+      '연애중': '지금 만나는 사람이 있다고 하셨죠. 이 사주는 배우자 자리가 ' + wNum(spouseC) + '자리라 관계의 온도가 오르면 속도를 내고, 내려가면 말수가 줄어듭니다. 그 침묵을 상대는 식는 신호로 읽습니다.',
+      '기혼': '이미 함께 사는 사람이 있다고 하셨죠. 이 사주는 정은 많은데 표현을 아껴서, 같은 집에 살아도 서운함이 말없이 쌓이는 자리가 있습니다.',
+      '돌싱': '한 번 정리한 뒤의 자리라고 하셨죠. 이 사주는 끝낸 뒤에야 제 감정을 알아채는 편이라, 다음 사람보다 내 회복 순서가 먼저입니다.'
+    };
+    if (relMap[sit.relation]) out.push(relMap[sit.relation]);
     return out;
   }
 
@@ -580,14 +542,10 @@
         : '아직 첫 대운 전, ' + saju.daeun.startAgeText + '부터 10년 흐름이 열립니다. ') +
         thisYear + '년은 ' + seunThis.ganZhi + '년, ' + godPlain(seunThis.stemTenGod) + '이 들어온 해입니다.'
     });
-    if (sit.relation || sit.job || sit.concern) {
-      var sitBits = [];
-      if (sit.relation) sitBits.push(sit.relation);
-      if (sit.job) sitBits.push(sit.job);
-      if (sit.concern) sitBits.push('"' + sit.concern + '"');
+    if (sit.relation) {
       beats.push({
         label: '당신이 놓인 자리',
-        text: sitBits.join(' · ') + ' — 이 자리를 사주에 겹쳐 보면 ' + gloss + josa(gloss, '을/를') + ' 보는 글자가 ' + wNum(kc) + '자리라, ' +
+        text: sit.relation + ' — 이 자리를 사주에 겹쳐 보면 ' + gloss + josa(gloss, '을/를') + ' 보는 글자가 ' + wNum(kc) + '자리라, ' +
           (kc >= 2 ? '힘은 이미 있고 순서만 남았습니다' : '먼저 채워야 할 자리가 있습니다') + '.'
       });
     }
@@ -603,7 +561,7 @@
     }
     var intro = {
       kicker: c.label + ' · ' + c.name,
-      title: sit.name ? sit.name + '님, 오셨어요' : '손님, 오셨어요',
+      title: '손님, 오셨어요',
       text: pick(c.greet, seed),
       sub: '사주판을 펴 놓고 기다렸어요. 화면을 누르면 이야기가 이어집니다.',
       cta: '화면을 눌러 계속'
@@ -613,7 +571,7 @@
     return {
       theme: { id: theme.id, title: theme.title, sub: theme.sub, question: theme.question, img: theme.img || 'hero-gumiho' },
       character: c,
-      name: sit.name || '',
+      name: '',
       situation: sit,
       pillars: {
         year: pillarOut(pil.year),
@@ -1559,7 +1517,7 @@
 
     /* --- 1장: 타고난 결 --- */
     var ch1 = [
-      { voice: (sit.name ? sit.name + '님, ' : '') + pick(c.greet, seed) },
+      { voice: pick(c.greet, seed) },
       saju.dayMaster.read + '(' + saju.dayMaster.han + ') 일간입니다. ' + (DAY_MASTER[saju.dayMaster.ko] || '') +
         ' 이 사주에서는 ' + saju.elements.dominant + josa(saju.elements.dominant, '이/가') + ' ' + saju.elements.byElem[saju.elements.dominantIdx].percent + '%로 그 결을 가장 두껍게 받쳐 줍니다.',
       '일주는 ' + saju.ganzhi.day + ' — ' + (ilju ? ilju.k + '입니다. ' + ilju.s : '입니다.') +
@@ -1570,14 +1528,7 @@
         ? '특히 일지(생활과 배우자 자리)가 ' + saju.stages.day.ko + josa(saju.stages.day.ko, '으로/로') + ' 잡혔는데, ' + STAGE_TEXT[saju.stages.day.key]
         : '')
     ];
-    var sitBrief = '';
-    if (sit.relation || sit.job) {
-      sitBrief += '지금은 ' + [sit.relation, sit.job].filter(Boolean).join(' · ') + ' 자리라고 하셨죠. ';
-    }
-    if (sit.concern) {
-      sitBrief += '"' + sit.concern + '" — 이 고민을 이 사주에 겹쳐서 읽었습니다.';
-    }
-    if (sitBrief) ch1.push(sitBrief.trim());
+    if (sit.relation) ch1.push('지금은 ' + sit.relation + ' 자리라고 하셨죠. 그래서 이 풀이는 그 자리를 기준으로 읽었습니다.');
     chapters.push({
       no: 1, title: '당신이라는 사주',
       body: ch1,
@@ -4049,320 +4000,6 @@
     };
   }
 
-  /* ================================================================== *
-   * 14. 별자리 · 혈액형 · 타로 · 5대 요소 올인원 진단
-   *   · 사주(타고난 결) + 별자리(계절의 결) + 혈액형(반응의 결)
-   *     + MBTI(지금 쓰는 모드) + 타로(오늘의 카드) 다섯을 한 장에 겹친다
-   * ================================================================== */
-
-  var ZODIAC_PROFILE = {
-    aries: {
-      kw: ['직진', '점화', '경쟁'],
-      self: '생각보다 발이 먼저 나가는 쪽입니다. 시작이 빠르고, 끝은 옆 사람이 정리하는 경우가 많습니다.',
-      love: '끌리면 먼저 말합니다. 다만 상대가 따라오는 속도를 기다리는 연습이 필요합니다.',
-      work: '새 판을 여는 자리에서 강합니다. 마무리 파트너를 옆에 두면 성과가 남습니다.',
-      caution: '화가 난 그 자리에서 결정하지 마세요.'
-    },
-    taurus: {
-      kw: ['소유', '지속', '감각'],
-      self: '한번 정하면 오래 가는 쪽입니다. 손에 잡히는 것, 먹어본 것, 만져본 것을 믿습니다.',
-      love: '표현은 느린데 마음은 깊습니다. 말보다 같이 있는 시간으로 보여줍니다.',
-      work: '쌓아 올리는 일에 강합니다. 급하게 바뀌는 판에서는 잠깐 멈추는 시간이 필요합니다.',
-      caution: '편해진 관계를 확인하지 않고 오래 두지 마세요.'
-    },
-    gemini: {
-      kw: ['호기심', '언어', '속도'],
-      self: '관심이 여럿으로 갈라지는 대신, 연결이 빠릅니다. 말로 판을 만드는 사람입니다.',
-      love: '대화가 곧 애정입니다. 답장이 끊기면 마음도 식었다고 오해받기 쉽습니다.',
-      work: '정보를 모아 엮는 자리에서 강합니다. 하나를 끝까지 붙드는 규칙 하나가 필요합니다.',
-      caution: '시작한 것을 세 개까지만 유지하세요.'
-    },
-    cancer: {
-      kw: ['돌봄', '기억', '울타리'],
-      self: '정이 많고 기억이 깁니다. 겉은 조용한데 속에서는 오래 된 일이 계속 돌아갑니다.',
-      love: '한번 마음을 주면 집처럼 만듭니다. 서운함을 말하지 않고 쌓아 두는 게 함정입니다.',
-      work: '사람을 챙기는 자리에서 강합니다. 감정 소모가 큰 자리는 오래 못 갑니다.',
-      caution: '보호하려고 대신 결정하지 마세요.'
-    },
-    leo: {
-      kw: ['표현', '자존', '무대'],
-      self: '인정받을 때 힘이 나고, 무시당하면 두 배로 타오릅니다. 뒤에서보다 앞에서 강합니다.',
-      love: '확실한 표현을 원합니다. 애매한 태도는 마음이 없는 것으로 읽습니다.',
-      work: '발표·영업·대표 자리에서 강합니다. 혼자 다 하려는 습관만 빼면 오래 갑니다.',
-      caution: '체면 때문에 손해 보는 결정을 하지 마세요.'
-    },
-    virgo: {
-      kw: ['정확', '개선', '기준'],
-      self: '흠을 먼저 보는 눈이 있습니다. 그 눈이 일에서는 무기가 되고, 관계에서는 상처가 됩니다.',
-      love: '챙기는 방식이 구체적입니다. 다만 고치는 말과 비난하는 말을 구분해야 합니다.',
-      work: '검수·설계·정리 자리에서 강합니다. 완벽해질 때까지 미루는 습관만 조심하세요.',
-      caution: '남의 일을 대신 고쳐주지 마세요.'
-    },
-    libra: {
-      kw: ['균형', '관계', '선택'],
-      self: '양쪽을 다 보느라 결정이 늦습니다. 대신 사람 사이를 잇는 힘이 좋습니다.',
-      love: '관계 안에서 나를 찾습니다. 혼자 있는 시간을 견디는 연습이 필요합니다.',
-      work: '협상·조율·디자인 자리에서 강합니다. 결정을 미루면 남이 대신 정합니다.',
-      caution: '좋은 사람처럼 보이려다 내 몫을 놓치지 마세요.'
-    },
-    scorpio: {
-      kw: ['몰입', '경계', '재생'],
-      self: '한번 파고들면 끝까지 갑니다. 신뢰를 잃으면 조용히 문을 닫습니다.',
-      love: '전부 아니면 전무로 갑니다. 확인하지 않고 혼자 결론 내리는 게 가장 큰 함정입니다.',
-      work: '조사·분석·위기 대응에서 강합니다. 권한이 흐린 자리는 오래 못 견딥니다.',
-      caution: '의심을 확인으로 바꾸지 말고, 물어보세요.'
-    },
-    sagittarius: {
-      kw: ['확장', '의미', '이동'],
-      self: '지금 자리보다 다음 자리를 먼저 봅니다. 답답한 규칙보다 넓은 판에서 힘이 납니다.',
-      love: '구속을 싫어합니다. 다만 자유를 말하면서 상대를 기다리게 두는 경우가 많습니다.',
-      work: '기획·교육·해외·영업에서 강합니다. 마감을 구조로 붙여 두세요.',
-      caution: '떠나는 이유와 도망치는 이유를 구분하세요.'
-    },
-    capricorn: {
-      kw: ['책임', '축적', '거리'],
-      self: '감정보다 순서로 움직입니다. 겉은 무덤덤한데 속으로는 오래 준비합니다.',
-      love: '표현이 적어 오해받습니다. 말 한마디를 아끼면 상대는 마음이 없는 줄 압니다.',
-      work: '조직·관리·장기전에서 강합니다. 혼자 다 짊어지는 습관이 유일한 약점입니다.',
-      caution: '쉬는 것도 일정에 넣으세요.'
-    },
-    aquarius: {
-      kw: ['독립', '발상', '거리'],
-      self: '남들과 다른 각도로 봅니다. 가까워져도 한 칸은 비워 두는 사람입니다.',
-      love: '친구 같은 관계에서 편합니다. 감정 표현을 미루면 차갑게 읽힙니다.',
-      work: '기획·기술·실험에서 강합니다. 사람 설득을 귀찮아하면 결과가 안 나옵니다.',
-      caution: '다르다는 이유로 대화를 끊지 마세요.'
-    },
-    pisces: {
-      kw: ['공감', '경계없음', '회복'],
-      self: '남의 감정이 먼저 들어옵니다. 그래서 사람을 잘 읽지만, 내 감정은 늘 뒷순서입니다.',
-      love: '상대의 형편을 먼저 봅니다. 조건을 말하지 않으면 이용당하기 쉽습니다.',
-      work: '창작·돌봄·상담에서 강합니다. 경계를 긋는 연습이 오래 가는 방법입니다.',
-      caution: '도와주는 것과 떠안는 것을 구분하세요.'
-    }
-  };
-
-  var ZODIAC_ELEM = { 불: '화', 땅: '토', 공기: '금', 물: '수' };
-  var ZODIAC_ELEM_TEXT = {
-    불: '불의 원소 — 밀어붙이는 힘과 존재감',
-    땅: '땅의 원소 — 만들어 두는 힘과 안정',
-    공기: '공기의 원소 — 생각하고 잇는 힘',
-    물: '물의 원소 — 느끼고 스며드는 힘'
-  };
-
-  var BLOOD_TYPES = [
-    {
-      key: 'A', label: 'A형', tempo: 'I', kw: ['신중함', '배려', '기준'],
-      self: '먼저 살피고 나서 움직입니다. 남에게 피해 주지 않으려는 마음이 크고, 그래서 혼자 참는 일이 많습니다.',
-      love: '좋아해도 확인이 될 때까지 표현을 미룹니다. 한 번은 먼저 말해야 관계가 시작됩니다.',
-      work: '꼼꼼하고 약속을 지킵니다. 다만 맡은 일을 혼자 떠안기 쉬워, 도움을 요청하는 말이 필요합니다.',
-      caution: '서운함을 쌓아 두지 말고 그날 한 문장으로 말하세요.'
-    },
-    {
-      key: 'B', label: 'B형', tempo: 'E', kw: ['자유로움', '집중', '직감'],
-      self: '끌리면 바로 갑니다. 관심이 식으면 빨리 정리하고, 다시 꽂히면 밤을 새웁니다.',
-      love: '속도를 맞추는 게 숙제입니다. 상대는 기다림을 애정으로 읽는다는 걸 기억하세요.',
-      work: '혼자 몰입하는 일에서 강합니다. 마감을 남에게 보이게 두면 훨씬 편해집니다.',
-      caution: '즉흥 결제와 즉흥 연락은 한 번만 미루세요.'
-    },
-    {
-      key: 'O', label: 'O형', tempo: 'E', kw: ['승부욕', '리더', '직진'],
-      self: '판이 잡히면 앞에 서는 쪽입니다. 지는 걸 싫어하지만, 사람은 오래 챙깁니다.',
-      love: '표현이 분명합니다. 다만 세게 밀면 상대가 말을 아끼게 됩니다.',
-      work: '목표가 있으면 강합니다. 목표가 흐려지면 의욕이 먼저 꺼집니다.',
-      caution: '이기는 것과 해결하는 것을 구분하세요.'
-    },
-    {
-      key: 'AB', label: 'AB형', tempo: 'I', kw: ['합리', '이중', '분석'],
-      self: '감정과 계산을 동시에 돌립니다. 그래서 결정이 늦지만, 한번 정하면 뒤가 깔끔합니다.',
-      love: '가까워지다가도 한 발 물러납니다. 그 간격을 상대가 서운해할 수 있습니다.',
-      work: '분석·설계·전략에서 강합니다. 설명을 아끼면 차갑게 읽힙니다.',
-      caution: '생각한 것을 말로 옮기는 데 시간을 쓰세요.'
-    }
-  ];
-
-  var TAROT_MAJOR = [
-    { no: 0, ko: '광대', en: 'The Fool', kw: '새로운 시작', up: '아직 판이 없습니다. 지금은 완벽한 계획보다 첫 걸음이 먼저입니다.', today: '오늘은 잘 모르는 일을 하나 시작해 보세요.', ask: '준비가 안 됐다는 핑계는 아닙니까?' },
-    { no: 1, ko: '마법사', en: 'The Magician', kw: '의지와 재능', up: '이미 가진 것을 도구로 바꾸는 자리입니다. 없는 것을 찾을 때가 아닙니다.', today: '가진 재능 하나를 오늘 값으로 매겨 보세요.', ask: '가진 것을 쓰지 않고 무엇을 더 구하고 있습니까?' },
-    { no: 2, ko: '여사제', en: 'The High Priestess', kw: '직관과 침묵', up: '아직 말할 때가 아닙니다. 답은 이미 알고 있고, 확인만 남았습니다.', today: '오늘은 결론을 말하지 말고 적어만 두세요.', ask: '이미 알고 있는 것을 왜 확인받으려 합니까?' },
-    { no: 3, ko: '여황제', en: 'The Empress', kw: '풍요와 돌봄', up: '기르고 돌보는 일이 곧 성과가 됩니다. 몸과 밥을 먼저 챙기세요.', today: '먹이고 챙기는 일 하나로 하루를 시작하세요.', ask: '남을 돌보느라 나를 굶기고 있지 않습니까?' },
-    { no: 4, ko: '황제', en: 'The Emperor', kw: '질서와 책임', up: '기준을 세우고 지키는 자리입니다. 규칙 하나가 판을 바꿉니다.', today: '오늘 지킬 규칙 한 줄을 정하고 지키세요.', ask: '누가 정한 규칙인지 모른 채 따르고 있지 않습니까?' },
-    { no: 5, ko: '교황', en: 'The Hierophant', kw: '배움과 관례', up: '혼자 알아내는 것보다 배우는 게 빠른 시기입니다. 순서를 존중하세요.', today: '아는 사람에게 한 번 물어보세요.', ask: '혼자 알아내야 한다는 자존심이 발목을 잡고 있지 않습니까?' },
-    { no: 6, ko: '연인', en: 'The Lovers', kw: '선택과 관계', up: '둘 중 하나를 골라야 할 자리입니다. 미루는 것도 선택입니다.', today: '미뤄둔 선택 하나를 오늘 문장으로 정리하세요.', ask: '좋은 쪽을 고르는 게 아니라, 둘 다 잃지 않으려는 건 아닙니까?' },
-    { no: 7, ko: '전차', en: 'The Chariot', kw: '추진과 통제', up: '속도를 내되 고삐를 쥐어야 합니다. 방향만 정하면 멀리 갑니다.', today: '미뤄둔 연락 하나를 오늘 넣으세요.', ask: '빠른 것과 가는 것을 혼동하고 있지 않습니까?' },
-    { no: 8, ko: '힘', en: 'Strength', kw: '인내와 조련', up: '세게 이기는 게 아니라 다루는 힘입니다. 나 자신에게 먼저 쓰세요.', today: '화가 나도 한 번 쉬고 말하세요.', ask: '상대가 아니라 내 감정을 다루고 있습니까?' },
-    { no: 9, ko: '은둔자', en: 'The Hermit', kw: '거리와 성찰', up: '잠깐 물러나 정리하는 시기입니다. 사람을 피하는 것과 다릅니다.', today: '한 시간만 아무에게도 답하지 말고 정리하세요.', ask: '혼자 있는 것이 회복입니까, 회피입니까?' },
-    { no: 10, ko: '운명의 수레바퀴', en: 'Wheel of Fortune', kw: '전환과 타이밍', up: '흐름이 바뀌는 지점입니다. 버티기보다 자리를 잡는 쪽이 유리합니다.', today: '바뀌는 흐름 하나에 편승해 보세요.', ask: '기다리기만 하면서 때를 탓하고 있지 않습니까?' },
-    { no: 11, ko: '정의', en: 'Justice', kw: '균형과 책임', up: '한쪽만 참는 구조는 오래 못 갑니다. 조건을 다시 맞추세요.', today: '불공평하다고 느낀 것을 숫자로 적어 보세요.', ask: '내 몫을 말하지 않고 상대가 알아주길 기다렸습니까?' },
-    { no: 12, ko: '매달린 사람', en: 'The Hanged Man', kw: '멈춤과 관점', up: '지금은 움직이는 것보다 다르게 보는 게 답입니다. 잠깐 멈춰도 됩니다.', today: '결론을 하루 미루고 반대편에서 적어 보세요.', ask: '멈추는 게 손해라고 믿고 있지 않습니까?' },
-    { no: 13, ko: '죽음', en: 'Death', kw: '끝과 재생', up: '끝내야 다음이 옵니다. 무섭게 읽지 마세요, 정리의 카드입니다.', today: '끝낼 것 하나를 오늘 정리하세요.', ask: '이미 끝난 일에 왜 아직 자리를 내주고 있습니까?' },
-    { no: 14, ko: '절제', en: 'Temperance', kw: '조율과 중용', up: '양을 조절하는 시기입니다. 세게도 약하게도 아닌, 맞는 온도가 있습니다.', today: '오늘 하나만 줄이고 하나만 늘려 보세요.', ask: '전부 아니면 전무로만 판단하고 있지 않습니까?' },
-    { no: 15, ko: '악마', en: 'The Devil', kw: '집착과 유혹', up: '끊고 싶은데 끊기지 않는 것이 보입니다. 의지가 아니라 구조의 문제입니다.', today: '알림 하나를 끄고, 손이 가는 앱을 하나 지우세요.', ask: '이 관계·이 습관이 나에게 무엇을 주고 있습니까?' },
-    { no: 16, ko: '탑', en: 'The Tower', kw: '붕괴와 각성', up: '무너지는 것이 아니라, 안 맞던 것이 드러나는 중입니다. 다시 세우면 됩니다.', today: '무너진 것을 오늘 복구하려 하지 마세요.', ask: '무너진 것이 정말 내 것이었습니까?' },
-    { no: 17, ko: '별', en: 'The Star', kw: '회복과 희망', up: '지나간 뒤에 남는 것이 있습니다. 조용히 다시 시작하기 좋은 카드입니다.', today: '오늘 한 가지 작은 회복을 스스로에게 주세요.', ask: '아직 아무것도 아니라고 말하고 있지 않습니까?' },
-    { no: 18, ko: '달', en: 'The Moon', kw: '불안과 직관', up: '안개가 낀 구간입니다. 확신보다 확인이 필요합니다. 지어내지 마세요.', today: '짐작한 것을 오늘 한 번 확인하세요.', ask: '확인하지 않은 것을 사실로 만들고 있지 않습니까?' },
-    { no: 19, ko: '태양', en: 'The Sun', kw: '성취와 명료', up: '가려져 있던 것이 드러나는 시기입니다. 숨기지 않을수록 좋습니다.', today: '잘한 것을 오늘 한 번 말로 인정하세요.', ask: '드러내면 잃을 것이 정말 있습니까?' },
-    { no: 20, ko: '심판', en: 'Judgement', kw: '재심과 소환', up: '한 번 접었던 것을 다시 꺼내는 자리입니다. 지금이면 다시 부를 수 있습니다.', today: '미뤄둔 답장 하나를 오늘 보내세요.', ask: '그때의 결론이 지금도 맞습니까?' },
-    { no: 21, ko: '세계', en: 'The World', kw: '완성과 다음', up: '한 바퀴를 닫는 자리입니다. 닫아야 다음 문이 열립니다.', today: '끝난 일 하나에 마침표를 찍으세요.', ask: '끝났는데도 계속 붙잡고 있는 것은 무엇입니까?' }
-  ];
-
-  var TAROT_ELEM = {
-    0: '목', 1: '금', 2: '수', 3: '토', 4: '화', 5: '토', 6: '화', 7: '화',
-    8: '화', 9: '수', 10: '목', 11: '금', 12: '수', 13: '수', 14: '토',
-    15: '토', 16: '화', 17: '수', 18: '수', 19: '화', 20: '금', 21: '토'
-  };
-
-  function bloodProfile(key) {
-    return BLOOD_TYPES.filter(function (b) { return b.key === String(key || '').toUpperCase(); })[0] || null;
-  }
-
-  function tarotCard(no) {
-    var n = ((+no % 22) + 22) % 22;
-    var c = TAROT_MAJOR[n];
-    return {
-      no: c.no, ko: c.ko, en: c.en, kw: c.kw, up: c.up, today: c.today, ask: c.ask,
-      el: TAROT_ELEM[c.no] || '토',
-      label: c.no + '. ' + c.ko
-    };
-  }
-
-  /** 같은 사주·같은 날은 같은 카드가 나온다 (오늘의 운명 카드) */
-  function tarotDraw(saju, date) {
-    var d = date || new Date();
-    var stamp = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
-    var seed = (saju ? seedOf(saju, 7) : 7) * 31 + stamp;
-    var h = (Math.floor(Math.abs(seed)) * 2654435761) >>> 0;
-    h = ((h ^ (h >>> 15)) * 2246822507) >>> 0;
-    return tarotCard(((h ^ (h >>> 13)) >>> 0) % 22);
-  }
-
-  /**
-   * 5대 요소 올인원 진단
-   * @param {Object} saju
-   * @param {Object} opts { mbti, blood, tarotNo }
-   */
-  function allInOne(saju, opts) {
-    if (!saju) return null;
-    opts = opts || {};
-    var mb = mbtiReading(saju, opts.mbti || '');
-    var code = mb ? mb.mine.code : '';
-    var inp = saju.input;
-    var zodiac = M.zodiacOf(inp.year, inp.month, inp.day);
-    var zProf = ZODIAC_PROFILE[zodiac.key] || ZODIAC_PROFILE.libra;
-    var zEl = ZODIAC_ELEM[zodiac.el] || '토';
-    var blood = bloodProfile(opts.blood);
-    var tarot = (opts.tarotNo === 0 || opts.tarotNo) ? tarotCard(opts.tarotNo) : null;
-    var sym = DAY_SYMBOL[saju.dayMaster.ko] || { sym: '기운', line: '' };
-    var yong = saju.yongsin.yongsin, hee = saju.yongsin.heesin, gi = saju.yongsin.gisin;
-    var dayEl = saju.dayMaster.elemKo;
-    var nick = MBTI_NICK[code] || '';
-
-    var score = 62;
-    var lines = [];
-
-    // 1) 사주
-    lines.push({
-      who: '사주', icon: '🦊', value: sym.sym + ' 일간 · 용신 ' + yong,
-      text: sym.sym + ' 일간은 ' + sym.line + '. 지금은 ' + yong + ' 기운을 채울 때이고, ' +
-        (saju.strength.label === '신강'
-          ? '기운이 강한 사주라 밖으로 써야 편해집니다.'
-          : '기운이 얇은 편이라 받쳐 주는 자리가 먼저 필요합니다.')
-    });
-    if (zEl === yong) { score += 8; lines.push({ who: '시너지', icon: '✦', value: '기운 일치', text: '별자리의 ' + zodiac.el + ' 원소가 내 용신 ' + yong + josa(yong, '과/와') + ' 같은 결이라, 타고난 빈 자리를 계절이 채워 줍니다.' }); }
-    else if (zEl === dayEl) { score += 4; lines.push({ who: '시너지', icon: '✦', value: '결 강화', text: '별자리의 ' + zodiac.el + ' 원소가 내 일간의 ' + dayEl + ' 기운을 같은 방향으로 밀어 줍니다. 힘은 세지는데 편향되기 쉽습니다.' }); }
-    else if (gi && zEl === gi) { score -= 6; lines.push({ who: '시너지', icon: '⚠', value: '기운 부딪힘', text: '별자리의 ' + zodiac.el + ' 원소가 사주에서 기신 ' + gi + ' 쪽에 닿습니다. 같은 실수를 반복하기 쉬운 자리라 일부러 속도를 늦추세요.' }); }
-    else { lines.push({ who: '시너지', icon: '✦', value: '결 보완', text: '별자리의 ' + zodiac.el + ' 원소는 사주에 없는 결을 채우는 쪽입니다. 낯설지만 그게 균형입니다.' }); }
-
-    // 2) 별자리
-    lines.push({
-      who: '별자리', icon: zodiac.icon, value: zodiac.ko + ' · ' + zodiac.el,
-      text: '수호성은 ' + zodiac.ruler + '. ' + ZODIAC_ELEM_TEXT[zodiac.el] + '. ' + zProf.self + ' ' + zProf.caution
-    });
-
-    // 3) 혈액형 (선택)
-    if (blood) {
-      if (code && blood.tempo === code.charAt(0)) {
-        score += 3;
-        lines.push({
-          who: '혈액형', icon: '🩸', value: blood.label + ' · ' + blood.kw[0],
-          text: blood.label + '은 겉으로 드러나는 반응이 ' + (blood.tempo === 'E' ? '바깥으로 향하는' : '안으로 모으는') +
-            ' 쪽인데, MBTI ' + code + '의 ' + code.charAt(0) + '와 방향이 같습니다. 보이는 모습과 실제 기분이 크게 어긋나지 않아 사람들이 읽기 쉽습니다.'
-        });
-      } else if (code) {
-        lines.push({
-          who: '혈액형', icon: '🩸', value: blood.label + ' · ' + blood.kw[0],
-          text: blood.label + '은 반응이 ' + (blood.tempo === 'E' ? '바깥으로 먼저 나가는' : '안에서 먼저 정리하는') +
-            ' 쪽인데, MBTI ' + code + '의 ' + code.charAt(0) + '와 반대입니다. 겉과 속이 다르게 보이는 자리라, 말로 한 번 설명해 두면 오해가 줄어듭니다.'
-        });
-      } else {
-        lines.push({ who: '혈액형', icon: '🩸', value: blood.label + ' · ' + blood.kw[0], text: blood.self });
-      }
-    } else {
-      lines.push({ who: '혈액형', icon: '🩸', value: '아직 비어 있음', text: '혈액형을 넣으면 반응의 결까지 겹쳐서 읽습니다. 재미로 보는 값이지만, 다섯 개가 겹치면 그림이 달라집니다.' });
-    }
-
-    // 4) MBTI
-    if (mb) {
-      lines.push({
-        who: 'MBTI', icon: '🧠', value: code + ' · ' + mb.mine.name,
-        text: (mb.mine.known ? '내가 넣은 ' + code + '. ' : '사주로 추정한 ' + code + '. ') + mb.mine.line + ' ' + mb.mine.comm
-      });
-    }
-
-    // 5) 타로
-    if (tarot) {
-      if (tarot.el === yong) score += 4;
-      if (gi && tarot.el === gi) score -= 2;
-      lines.push({
-        who: '타로', icon: '🔮', value: tarot.label + ' · ' + tarot.kw,
-        text: tarot.up + ' ' + tarot.today
-      });
-    } else {
-      lines.push({ who: '타로', icon: '🔮', value: '아직 뽑지 않음', text: '오늘의 운명 카드를 뽑으면 오늘 하루의 방향까지 다섯 번째 조각이 채워집니다.' });
-    }
-
-    score = clampNum(score, 40, 94);
-
-    // 종합 해석
-    var tone = score >= 82 ? '다섯 조각이 거의 같은 방향을 보고 있습니다'
-      : score >= 70 ? '다섯 조각이 서로를 받쳐 주는 편입니다'
-        : score >= 58 ? '다섯 조각이 반은 맞고 반은 어긋납니다'
-          : '다섯 조각이 서로 다른 말을 하고 있어, 하나를 기준으로 삼아야 합니다';
-    var anchor = (zEl === yong || (tarot && tarot.el === yong)) ? yong : dayEl;
-    var usage = YONG_USAGE[yong] || YONG_USAGE.토;
-    var firstAct = usage.act.split(',')[0].trim();
-    var todayLine = tarot ? tarot.today
-      : '오늘은 ' + firstAct + josa(firstAct, '을/를') + ' 하나 해보세요.';
-    var synergyText = '기준으로 삼을 기운은 ' + anchor + '입니다. ' + todayLine +
-      (blood ? ' ' + blood.caution : '') +
-      (mb ? ' MBTI ' + code + '의 방식대로 하면 설명이 필요 없습니다.' : '');
-
-    var badges = [
-      { key: 'saju', label: '사주', value: sym.sym + ' · 용신 ' + yong, icon: '🦊' },
-      { key: 'zodiac', label: '별자리', value: zodiac.ko + ' · ' + zodiac.el, icon: zodiac.icon },
-      { key: 'blood', label: '혈액형', value: blood ? blood.label + ' · ' + blood.kw[0] : '선택 안 함', icon: '🩸' },
-      { key: 'mbti', label: 'MBTI', value: code ? code + ' · ' + (nick || '') : '-', icon: '🧠' },
-      { key: 'tarot', label: '타로', value: tarot ? tarot.no + ' ' + tarot.ko : '뽑기 전', icon: '🔮' }
-    ];
-
-    return {
-      score: score,
-      tone: tone,
-      badges: badges,
-      lines: lines,
-      synergyText: synergyText,
-      zodiac: {
-        ko: zodiac.ko, en: zodiac.en, icon: zodiac.icon, el: zodiac.el,
-        ruler: zodiac.ruler, rangeText: zodiac.rangeText, elemText: ZODIAC_ELEM_TEXT[zodiac.el],
-        kw: zProf.kw, self: zProf.self, love: zProf.love, work: zProf.work, caution: zProf.caution
-      },
-      blood: blood ? { key: blood.key, label: blood.label, kw: blood.kw, self: blood.self, love: blood.love, work: blood.work, caution: blood.caution } : null,
-      tarot: tarot,
-      mbti: code ? { code: code, name: mb ? mb.mine.name : '', nick: nick } : null
-    };
-  }
-
-
   return {
     characters: CHARACTERS,
     themes: THEMES,
@@ -4370,7 +4007,6 @@
     themeExtras: THEME_EXTRAS,
     faqGeneral: FAQ_GENERAL,
     relationOptions: RELATION_OPTIONS,
-    jobOptions: JOB_OPTIONS,
     situationLines: situationLines,
     normalizeSituation: normalizeSituation,
     buildPreview: buildPreview,
@@ -4400,12 +4036,6 @@
     monthPlan: monthPlan,
     monthDays: monthDays,
     annualReading: annualReading,
-    allInOne: allInOne,
-    bloodTypes: BLOOD_TYPES,
-    tarotMajor: TAROT_MAJOR,
-    tarotCard: tarotCard,
-    tarotDraw: tarotDraw,
-    zodiacProfile: ZODIAC_PROFILE,
     areaLabel: AREA_LABEL,
     mbtiElementMix: mbtiElementMix,
     crossRelationKey: crossRelationKey,

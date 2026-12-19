@@ -1,7 +1,9 @@
 /**
  * 실제 클릭 시나리오 + 보안(XSS·PII) 감사 테스트 (jsdom)
- *  - 신당 입장 → 폼 입력 → 음력/윤달 전환 → 계산 → 스토리 → 7개 바로가기 → 13개 월간 막대
- *    → 혈액형/타로 → 궁합 → 테마 카드 맛보기(1장 티저 + 블러 잠금) → 데모 결제 → 자유 질문
+ *  - 신당 입트(포스터 즉시 표시) → 폼 입력 → 음력/윤달 전환 → 나라(출생지) 변경 → 계산
+ *    → 선택한 운세 하나에 집중한 결과(평생운) → 스토리 프리뷰 → 링크 잠금 → 데모 결제 → 자유 질문
+ *  - /go → ?theme= 테마별 맞춤 진입(재회운·금전운) → 그 운세 하나만 결과에
+ *  - 요청으로 뺀 입력(닉네임·혈액형·직업·고민·타로·별자리)이 어디에도 없는지
  *  - 사용자 입력·localStorage·URL 파라미터 XSS
  *  - AI 요청 최소화·마스킹·no-referrer
  *  - 배경음악 자동재생 차단·오류·백그라운드 전환
@@ -62,6 +64,9 @@ function loadPage(file, query, seed, extra) {
 function click(win, el) { el.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true })); }
 function change(win, el, value) { el.value = value; el.dispatchEvent(new win.Event('change', { bubbles: true })); }
 
+const REMOVED_IDS = ['userName', 'userConcern', 'bloodSeg', 'jobSeg', 'tarotBox', 'tarotPicker'];
+const OTHER_SECTIONS = ['sec-cross', 'sec-allin', 'sec-year', 'sec-month', 'sec-fit', 'sec-compat', 'reportNav', 'sigCard', 'mbtiCard', 'shareCard'];
+
 (async function main() {
   /* ================= 1. 배경음악 상태 ================= */
   {
@@ -82,6 +87,8 @@ function change(win, el, value) { el.value = value; el.dispatchEvent(new win.Eve
     const sv = d.getElementById('shrineVideo');
     ok('진입 즉시 정지 게이트 없이 영상 무음 자동재생', !d.getElementById('shrineGate') &&
       sv.getAttribute('src') === 'assets/gumiho-story.mp4' && sv.muted === true && sv.hasAttribute('autoplay'));
+    ok('진입 즉시 포스터 인트로 표시(영상보다 먼저 보이는 <img>)', !d.getElementById('shrineIntro').hidden &&
+      !!d.getElementById('shrinePoster') && d.getElementById('shrinePoster').getAttribute('src') === 'assets/webp/hero-gumiho.webp');
     ok('진입 시 사운드 버튼 = 🔊 소리 켜기', d.getElementById('shrineSound').getAttribute('aria-pressed') === 'false' &&
       d.getElementById('shrineSound').textContent.indexOf('소리 켜기') >= 0, d.getElementById('shrineSound').textContent);
     ok('헤더 사운드 버튼도 소리 켜기로 동기화', d.getElementById('soundBtn').getAttribute('aria-pressed') === 'false' &&
@@ -161,13 +168,17 @@ function change(win, el, value) { el.value = value; el.dispatchEvent(new win.Eve
   };
   ok('초기 로드 오류 0', errors.filter((x) => x.indexOf('index.html') >= 0).length === 0, errors.join(' | '));
 
-  // 2-1. 첫 화면 인서트 → '내 사주 보기' → 만세력 입력 폼
-  ok('진입 즉시 인서트가 열려 있음', d.getElementById('shrineIntro').hidden === false);
-  ok('인서트 CTA = 내 사주 보기', d.getElementById('shrineEnter').textContent.trim() === '내 사주 보기',
+  // 2-1. 첫 화면 인트로 → '내 사주 보기' → 만세력 입력 폼
+  ok('진입 즉시 인트로가 열려 있음', d.getElementById('shrineIntro').hidden === false);
+  ok('인트로 CTA = 내 사주 보기', d.getElementById('shrineEnter').textContent.trim() === '내 사주 보기',
     d.getElementById('shrineEnter').textContent);
-  ok('2컷 선택지·스킵 버튼 삭제', !d.getElementById('shrineChoice') &&
-    !d.querySelector('#shrineIntro .sc-btn') && d.querySelectorAll('.shrine-skip').length === 0);
+  ok('인트로 건너뛰기 버튼 1개(2컷 선택지 없음)', !!d.getElementById('shrineSkip') && !d.getElementById('shrineChoice') &&
+    d.querySelectorAll('.shrine-skip').length === 1);
   ok('입력 폼은 처음엔 숨김', d.getElementById('saju').hidden === true);
+  ok('입력 폼에 뺀 항목 없음(닉네임·혈액형·직업·고민·타로)', REMOVED_IDS.every((id) => !d.getElementById(id)) &&
+    !/닉네임|혈액형|현재 직업|가장 궁금한|타로/.test(d.getElementById('sajuForm').textContent));
+  ok('출생지 = 나라 선택 · 기본 대한민국', d.getElementById('birthCity').value === 'kr' &&
+    d.getElementById('birthCity').options.length >= 8 && d.getElementById('birthCity').options[0].textContent.indexOf('대한민국') >= 0);
   click(window, d.getElementById('shrineEnter'));
   await wait(40);
   ok('내 사주 보기 → 오프닝 닫힘', d.getElementById('shrineIntro').hidden === true);
@@ -175,7 +186,7 @@ function change(win, el, value) { el.value = value; el.dispatchEvent(new win.Eve
     d.getElementById('saju').classList.contains('calc-in'));
   ok('내 사주 보기 → BGM 재생', window.__bgmPlayed === true);
 
-  // 2-2. 폼 입력 + 음력/윤달 전환 + MBTI/혈액형
+  // 2-2. 폼 입력 + 음력/윤달 전환 + 나라 변경 + 선택 정보
   change(window, d.getElementById('birthDate'), '1993-10-22');
   d.getElementById('birthTime').value = '08:00';
   d.getElementById('timeUnknown').checked = false;
@@ -186,171 +197,105 @@ function change(win, el, value) { el.value = value; el.dispatchEvent(new win.Eve
   change(window, d.getElementById('calendarMode'), 'solar');
   change(window, d.getElementById('birthDate'), '1993-10-22');
   change(window, d.getElementById('myMbti'), 'ENFP');
-  change(window, d.getElementById('birthCity'), 'busan');
-  click(window, d.querySelector('#bloodSeg [data-blood="A"]'));
-  d.getElementById('userName').value = '유진';
-  d.getElementById('userConcern').value = '이직을 해야 할지 고민이에요';
+  click(window, d.querySelector('#relationSeg [data-rel="솔로"]'));
+  await wait(60);
+  ok('연애 상태 선택', window.__yw.state.relation === '솔로');
   d.getElementById('sajuForm').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   await wait(320);
   ok('계산 후 결과 뷰 활성', d.getElementById('view-result').classList.contains('active'));
-  ok('계산 결과에 사용자 이름 반영', d.getElementById('resultRoot').textContent.indexOf('유진') >= 0);
-  // 자동으로 뜬 스토리 프리뷰 정리
-  if (d.getElementById('storyOverlay') && !d.getElementById('storyOverlay').hidden) {
-    click(window, d.getElementById('storyClose'));
-    await wait(40);
-  }
+  ok('기본 진입은 평생운 하나에 집중', window.__yw.state.theme.id === 'life' &&
+    !!d.querySelector('.theme-result[data-theme-result="life"]') &&
+    d.querySelector('.result-title').textContent.indexOf('평생운') >= 0, window.__yw.state.theme.id);
+  ok('결과에 다른 운세 섹션 없음', OTHER_SECTIONS.every((id) => !d.getElementById(id)));
+  ok('결과에 별자리·혈액형·타로·올인원 문구 없음', !/별자리|혈액형|타로|올인원/.test(d.getElementById('resultRoot').textContent));
+  ok('계산 근거는 접힌 details, 기둥 4개·정밀표·대운 8개', (function () {
+    const core = d.getElementById('resultCore');
+    return !!core && core.tagName === 'DETAILS' && core.open === false && core.querySelectorAll('.pillar').length === 4 &&
+      !!core.querySelector('table.data') && core.querySelectorAll('.daeun-item').length === 8;
+  })());
+  ok('연애 상태가 풀이 문장에 반영', window.__yw.state.reading.chapters.map((c) => c.body.join(' ')).join(' ').indexOf('지금은 혼자라고 하셨죠') >= 0);
   ok('결과 렌더 후 오류 0', errors.length === 0, errors.slice(0, 2).join(' | '));
-  // 계산된 뒤 달력 기준을 음력으로 바꾸면 안내 문구·사주가 그 자리에서 갱신된다
-  change(window, d.getElementById('calendarMode'), 'lunar');
-  await wait(60);
-  ok('음력 전환 시 안내 문구 갱신', (d.getElementById('calendarNote').textContent || '').indexOf('음력') >= 0 ||
-    (d.getElementById('formError').textContent || '').length > 0, d.getElementById('calendarNote').textContent);
-  change(window, d.getElementById('calendarMode'), 'solar');
-  await wait(40);
-  change(window, d.getElementById('birthDate'), '1993-10-22');
-  await wait(40);
-  if (d.getElementById('storyOverlay') && !d.getElementById('storyOverlay').hidden) { click(window, d.getElementById('storyClose')); await wait(30); }
+  // 결과가 떠 있는 상태에서 출생지(나라)를 바꾸면 그 자리에서 다시 계산된다
+  change(window, d.getElementById('birthCity'), 'us');
+  await wait(250);
+  ok('출생지 미국 → 경도 보정 -8분으로 즉시 재계산', window.__yw.state.saju && window.__yw.state.saju.flags.longitudeMin === -8,
+    window.__yw.state.saju && String(window.__yw.state.saju.flags.longitudeMin));
+  change(window, d.getElementById('birthCity'), 'kr');
+  await wait(250);
+  ok('출생지 대한민국 → 경도 보정 -32분으로 되돌림', window.__yw.state.saju && window.__yw.state.saju.flags.longitudeMin === -32);
 
-  // 2-3. 스토리 자동 오픈 없음 확인 (바로 결과 카드)
+  // 2-3. 스토리 프리뷰는 자동으로 열리지 않고, 버튼으로 열면 '손님' 인트로
   ok('유료 테마 진입 시 스토리 프리뷰 자동 오픈 안 함', d.getElementById('storyOverlay').hidden === true);
+  click(window, d.getElementById('storyOpenBtn'));
+  await wait(80);
+  ok('구미호 이야기 버튼 → 스토리 프리뷰', d.getElementById('storyOverlay').hidden === false &&
+    d.getElementById('storyTitle').textContent === '손님, 오셨어요', d.getElementById('storyTitle').textContent);
+  click(window, d.getElementById('storyClose'));
+  await wait(40);
 
-  // 2-4. 바로가기 칩 7개
-  const chips = Array.from(d.querySelectorAll('#reportNav .nav-chip'));
-  ok('리포트 바로가기 칩 7개', chips.length === 7, String(chips.length));
-  chips.forEach((c) => click(window, c));
-  ok('바로가기 칩 클릭 후 활성 표시', d.querySelector('#reportNav .nav-chip.on') !== null);
-  ok('바로가기 대상 섹션 모두 존재', chips.every((c) => !!d.getElementById(c.getAttribute('data-jump'))));
-
-  // 2-5. 월간 막대 13개
-  const bars = Array.from(d.querySelectorAll('#monthChart .mbar'));
-  ok('월간 막대 13개(이번 달+12달)', bars.length === 13, String(bars.length));
-  let monthSwitched = true;
-  for (const b of bars) {
-    click(window, b);
-    const key = b.getAttribute('data-month');
-    if (window.__yw.state.monthTab !== key) monthSwitched = false;
-    if (/NaN|undefined/.test(d.getElementById('monthDetail').textContent)) monthSwitched = false;
-  }
-  ok('월간 막대 13개 모두 상세 전환·NaN 없음', monthSwitched);
-
-  // 2-6. 올인원 혈액형 4종 + 선택 안 함, 타로 다시 뽑기
-  let bloodOk = true; const bloodDbg = [];
-  ['A', 'B', 'O', 'AB'].forEach((b) => {
-    let btn = d.querySelector('#bloodSeg [data-blood="' + b + '"]');
-    if (!btn) { bloodOk = false; bloodDbg.push(b + ':nobtn'); return; }
-    // 이미 선택된 혈액형이면 한 번 눌러 해제한 뒤 다시 선택한다(토글 동작)
-    if (btn.classList.contains('active')) { click(window, btn); btn = d.querySelector('#bloodSeg [data-blood="' + b + '"]'); }
-    click(window, btn);
-    const badge = d.querySelector('#sec-allin [data-badge="blood"] .ab-value');
-    const txt = badge ? badge.textContent : 'NULL';
-    if (!badge || /NaN|undefined/.test(txt)) { bloodOk = false; bloodDbg.push(b + ':bad ' + txt); }
-    if (badge && txt.indexOf(b) < 0) { bloodOk = false; bloodDbg.push(b + ':miss ' + txt); }
-  });
-  const noneBtn = d.querySelector('#bloodSeg [data-blood=""]');
-  if (noneBtn) click(window, noneBtn);
-  const noneBadge = d.querySelector('#sec-allin [data-badge="blood"] .ab-value');
-  if (!noneBadge || noneBadge.textContent.indexOf('선택 안 함') < 0) bloodOk = false;
-  ok('올인원 혈액형 4종·선택 안 함 클릭 시 배지 갱신', bloodOk, bloodDbg.join(','));
-  const draw = d.getElementById('allInDrawBtn');
-  if (draw) { click(window, draw); await wait(40); }
-  ok('타로 다시 뽑기 → 결과 카드', !!d.querySelector('#sec-allin .tarot-result') && !/NaN|undefined/.test(d.getElementById('sec-allin').textContent));
-
-  // 2-7. 궁합 계산
-  const cd = d.getElementById('compatDate'); const cm = d.getElementById('compatMbti');
-  if (cd && cm) {
-    change(window, cd, '1995-03-15');
-    change(window, cm, 'ISTJ');
-    click(window, d.getElementById('compatBtn'));
-    await wait(40);
-  }
-  const comp = d.getElementById('compatResult');
-  ok('궁합 점수 표시·NaN 없음', comp && /\d+점/.test(comp.textContent) && !/NaN|undefined/.test(comp.textContent), comp && comp.textContent.slice(0, 80));
-  ok('궁합 7종 관계 칩', d.querySelectorAll('#sec-compat .rel-chip').length === 7);
-
-  // 2-8. 테마 카드 맛보기 → 1장 티저 + 블러 잠금 → 스토리 없이 결과
-  const homeTab = d.querySelector('.nav-btn[data-tab="home"]');
-  if (homeTab) click(window, homeTab);
-  await wait(30);
-  const tag = d.querySelector('#sectionsContainer .poster-tag');
-  ok('테마 카드 맛보기 배지 존재', !!tag && tag.textContent.trim() === '맛보기', tag && tag.textContent);
-  if (tag) click(window, tag);
-  await wait(240);
-  ok('맛보기 배지 클릭 → 스토리 없이 바로 결과 카드', d.getElementById('storyOverlay').hidden === true &&
-    d.getElementById('view-result').classList.contains('active'));
-  ok('잠금 결과: 1장 맛보기 티저 + 블러 + 4장 잠금', !!d.getElementById('teaserChapter') &&
-    !!d.querySelector('#teaserChapter .teaser-blur') && d.querySelectorAll('#resultRoot .locked-chapter').length === 4 &&
-    d.getElementById('resultRoot').querySelectorAll('.chapter:not(.locked-chapter)').length === 1);
-  const teaserVisible = d.getElementById('teaserLead') ? d.getElementById('teaserLead').textContent.replace(/\s+/g, ' ').trim() : '';
-  ok('1장 맛보기 120~160자·2문장 이상', teaserVisible.length >= 120 && teaserVisible.length <= 160 &&
-    (teaserVisible.match(/[.!?…]/g) || []).length >= 2, String(teaserVisible.length) + ' / ' + teaserVisible);
-  ok('잠금 테마 질문 칩 전부 잠금', d.querySelectorAll('#resultRoot .qa-chip').length === 3 &&
-    Array.from(d.querySelectorAll('#resultRoot .qa-chip')).every((c) => c.classList.contains('is-locked')));
-  ok('잠금 상태 AI 호출은 teaser 모드뿐', capturedAI.length >= 1 &&
-    capturedAI.every((x) => x.body && x.body.mode === 'teaser'), capturedAI.map((x) => x.body && x.body.mode).join(','));
-  const qaTeaserA = d.getElementById('qaTeaserA');
-  ok('Q&A 맛보기 답변 160자 이내', !!qaTeaserA && qaTeaserA.textContent.length > 10 && qaTeaserA.textContent.length <= 161,
-    qaTeaserA && qaTeaserA.textContent);
-  ok('잠금 Q&A 맛보기 AI 응답 반영', d.getElementById('qaTeaser') && d.getElementById('qaTeaser').getAttribute('data-source') === 'ai');
-
-  // 2-9. 데모 결제 → 전체 열림
-  const unlockBtn = d.getElementById('unlockBtn');
-  ok('페이월 열기 버튼 존재', !!unlockBtn);
-  if (unlockBtn) click(window, unlockBtn);
+  // 2-4. 잠긴 Q&A · 데모 결제 → 전체 열림
+  const chips = d.querySelectorAll('#resultRoot .qa-chip');
+  ok('잠긴 테마: 후속 질문 칩 3개 모두 잠금', chips.length === 3 &&
+    Array.from(chips).every((c) => c.classList.contains('is-locked')));
+  ok('잠긴 테마: 직접 질문 입력 비활성', d.getElementById('qaInput').disabled === true);
+  ok('잠금 상태 AI 호출은 teaser 모드뿐', capturedAI.length >= 1 && capturedAI.every((x) => x.body && x.body.mode === 'teaser'),
+    capturedAI.map((x) => x.body && x.body.mode).join(','));
+  click(window, chips[0]);
+  await wait(120);
+  ok('잠긴 질문 클릭 → 결제 모달', d.getElementById('payOverlay') && d.getElementById('payOverlay').hidden === false);
+  click(window, d.getElementById('payClose'));
+  await wait(60);
+  click(window, d.getElementById('unlockBtn'));
   await wait(100);
-  ok('결제 모달 열림', d.getElementById('payOverlay') && d.getElementById('payOverlay').hidden === false);
-  ok('결제 모달에 약관·개인정보 링크', d.getElementById('payOverlay') && d.getElementById('payOverlay').innerHTML.indexOf('terms.html') >= 0 &&
-    d.getElementById('payOverlay').innerHTML.indexOf('privacy.html') >= 0);
-  ok('결제 모달 3단 옵션(첫 체험 990원·5테마 14,900원·전체 29,900원)', (function () {
+  ok('전체 열기 → 결제 모달', d.getElementById('payOverlay').hidden === false);
+  ok('결제 모달 3단 옵션(990원·14,900원·29,900원)', (function () {
     const ov = d.getElementById('payOverlay');
     return ov.querySelectorAll('.pay-plan').length === 3 && ov.textContent.indexOf('첫 체험 990원') >= 0 &&
       ov.textContent.indexOf('14,900원') >= 0 && ov.textContent.indexOf('29,900원') >= 0;
   })());
-  ok('결제 모달 입력 확인 배지·정보 수정', !!d.getElementById('payBirth') && !d.getElementById('payBirth').hidden &&
-    d.getElementById('payBirthText').textContent.indexOf('1993.10.22') >= 0 && d.getElementById('payBirthText').textContent.indexOf('유진') >= 0 &&
-    !!d.getElementById('payEditBtn'), d.getElementById('payBirthText') && d.getElementById('payBirthText').textContent);
-  ok('결제 모달 리포트 구성·환불 링크', d.getElementById('payOverlay').textContent.indexOf('5개 장 상세 풀이') >= 0 &&
-    d.getElementById('payOverlay').textContent.indexOf('구매 복원 코드 즉시 발급') >= 0 &&
-    d.getElementById('payOverlay').innerHTML.indexOf('terms.html#refund') >= 0);
-  const cta = d.getElementById('payCta');
-  if (cta) click(window, cta);
+  ok('결제 모달 입력 확인 배지(이름 없음)', !!d.getElementById('payBirth') && !d.getElementById('payBirth').hidden &&
+    d.getElementById('payBirthText').textContent.indexOf('1993.10.22') >= 0 &&
+    d.getElementById('payBirthText').textContent.indexOf('대한민국') >= 0 &&
+    d.getElementById('payBirthText').textContent.indexOf('이름') < 0, d.getElementById('payBirthText').textContent);
+  click(window, d.getElementById('payCta'));
   await wait(250);
   ok('결제 후 화면에 구매 복원 코드 표시', !!d.getElementById('receiptPanel') && !!d.getElementById('restoreCodeText') &&
     /^GMY-/.test(d.getElementById('restoreCodeText').textContent) && !!d.getElementById('copyRestoreBtn'),
     d.getElementById('restoreCodeText') && d.getElementById('restoreCodeText').textContent.slice(0, 30));
-  ok('데모 결제 후 5장 전체 열림', d.querySelectorAll('#resultRoot .chapter').length === 5 && d.querySelectorAll('#resultRoot .locked-chapter').length === 0);
-  ok('결제 후 맛보기 잠금 제거', !d.getElementById('teaserChapter') && !d.querySelector('#resultRoot .teaser-blur') &&
-    !d.querySelector('#resultRoot .qa-chip.is-locked'));
-  ok('결제 후 열람권 localStorage 저장', !!JSON.parse(window.localStorage.getItem('gumiya_unlocks_v1') || '{}')[window.__yw.state.theme.id]);
+  ok('데모 결제 후 5장 전체 열림', d.querySelectorAll('#resultRoot .chapter').length === 5 &&
+    d.querySelectorAll('#resultRoot .locked-chapter').length === 0);
+  ok('결제 후 맛보기 잠금 제거', !d.getElementById('teaserChapter') && !d.querySelector('#resultRoot .qa-chip.is-locked'));
+  ok('결제 후 열람권 localStorage 저장(life)', !!JSON.parse(window.localStorage.getItem('gumiya_unlocks_v1') || '{}')[window.__yw.state.theme.id]);
   ok('결제 후 AI 요청 1건 이상', capturedAI.length >= 1, String(capturedAI.length));
-
   ok('리포트 전체 텍스트에 NaN·undefined·[object Object] 없음',
     !/NaN|undefined|\[object Object\]/.test(d.getElementById('resultRoot').textContent),
     (d.getElementById('resultRoot').textContent.match(/NaN|undefined|\[object Object\]/) || [''])[0]);
 
-  // 2-10. 자유 질문
+  // 2-5. 자유 질문 + XSS 문자열은 텍스트로만
   const qi = d.getElementById('qaInput');
-  if (qi) {
-    qi.value = '이번 달에 이직해도 될까요?';
-    d.getElementById('qaForm').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-    await wait(80);
-  }
-  ok('자유 질문 전송 → 답변 표시', d.getElementById('qaAnswer').textContent.indexOf('이번 달에 이직해도 될까요?') >= 0 ||
+  qi.value = '이번 달에 이사해도 될까요?';
+  d.getElementById('qaForm').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  await wait(80);
+  ok('자유 질문 전송 → 답변 표시', d.getElementById('qaAnswer').textContent.indexOf('이번 달에 이사해도 될까요?') >= 0 ||
     d.getElementById('qaAnswer').textContent.length > 20);
   ok('후속 질문 칩 클릭 가능', d.querySelectorAll('[data-follow]').length >= 3);
   if (d.querySelector('[data-follow="1"]')) click(window, d.querySelector('[data-follow="1"]'));
 
-  // 2-11. AI 요청 본문 최소화·마스킹·no-referrer
+  // 2-6. AI 요청 본문 최소화·마스킹·no-referrer
   const lastAI = capturedAI[capturedAI.length - 1];
   if (lastAI) {
     ok('AI 요청 no-referrer·credentials omit', lastAI.opts.referrerPolicy === 'no-referrer' && lastAI.opts.credentials === 'omit');
-    ok('AI 본문에 이름·출생지·나이·별자리·혈액형·타로·달력 없음', !('name' in (lastAI.body.situation || {})) &&
-      !('city' in lastAI.body.sajuSummary) && !('age' in lastAI.body.sajuSummary) && !('zodiac' in lastAI.body.sajuSummary) &&
-      !('blood' in lastAI.body.sajuSummary) && !('tarot' in lastAI.body.sajuSummary) && !('calendar' in lastAI.body.sajuSummary) &&
-      JSON.stringify(lastAI.body).indexOf('부산') < 0, JSON.stringify(lastAI.body).slice(0, 300));
-    ok('AI 본문에 실명 없음', JSON.stringify(lastAI.body).indexOf('유진') < 0);
+    ok('AI 본문에 이름·출생지·나이·달력·직업·고민 없음', !('name' in (lastAI.body.situation || {})) &&
+      !('job' in (lastAI.body.situation || {})) && !('concern' in (lastAI.body.situation || {})) &&
+      !('city' in lastAI.body.sajuSummary) && !('age' in lastAI.body.sajuSummary) &&
+      !('zodiac' in lastAI.body.sajuSummary) && !('blood' in lastAI.body.sajuSummary) &&
+      !('tarot' in lastAI.body.sajuSummary) && !('calendar' in lastAI.body.sajuSummary) &&
+      JSON.stringify(lastAI.body).indexOf('대한민국') < 0, JSON.stringify(lastAI.body).slice(0, 300));
+    ok('AI 본문 현재 상황은 연애 상태만', lastAI.body.situation && lastAI.body.situation.relation === '솔로' &&
+      Object.keys(lastAI.body.situation).length === 1, JSON.stringify(lastAI.body.situation));
   } else ok('AI 요청 캡처', false);
 
-  // 2-11-b. GA4 — 실제 입력(이름·생년월일·연락처)이 이용 통계로 새지 않는지
+  // 2-7. GA4 — 실제 입력(이름·생년월일·연락처)이 이용 통계로 새지 않는지
   {
     const A = window.GumiyaAnalytics;
     ok('GA4 모듈 로드(클릭 전 과정)', !!A && Array.isArray(A.getQueue()) && typeof A.allowedParams === 'function');
@@ -359,17 +304,61 @@ function change(win, el, value) { el.value = value; el.dispatchEvent(new win.Eve
       ok('GA4 퍼널 이벤트 기록: ' + n, names.indexOf(n) >= 0, names.join(','));
     });
     const paramsText = JSON.stringify(A.getQueue().map((e) => e.params));
-    ok('GA4 이벤트에 이름·생년월일·연락처·이메일 없음', !/유진|1993|4643|010-|@/.test(paramsText), paramsText.slice(0, 240));
+    ok('GA4 이벤트에 이름·생년월일·연락처·이메일 없음', !/1993|4643|010-|@/.test(paramsText), paramsText.slice(0, 240));
     ok('GA4 이벤트 파라미터 키가 허용 목록 안', A.getQueue().every((e) => Object.keys(e.params).every((k) => A.allowedParams().indexOf(k) >= 0)));
     ok('GA4 측정 ID 없으면 전 과정 gtag 요청 없음', !window.dataLayer && !d.querySelector('script[src*="googletagmanager"]'));
   }
 
-  // 2-12. 보관함 렌더
+  // 2-8. 보관함 렌더
   click(window, d.getElementById('saveBtn'));
   click(window, d.querySelector('.nav-btn[data-tab="saved"]'));
   await wait(30);
   ok('보관함 저장·렌더', d.getElementById('savedList').textContent.indexOf(window.__yw.state.theme.title) >= 0);
   dom.window.close();
+
+  /* ================= 2-b. /go → 테마별 맞춤 진입(재회운·금전운) ================= */
+  {
+    const domT = loadPage('index.html', '?theme=reunion', { gumiya_shrine_v1: '1' });
+    const w = domT.window, dd = w.document;
+    await wait(450);
+    ok('?theme=reunion: 인트로 건너뛰고 테마 진입', dd.getElementById('shrineIntro').hidden === true &&
+      dd.getElementById('saju').hidden === false && dd.getElementById('themeEntry').hidden === false);
+    ok('?theme=reunion: 재회운 맞춤 제목·설명', dd.getElementById('themeEntry').textContent.indexOf('다시 연락 올까') >= 0 &&
+      dd.getElementById('themeEntry').textContent.indexOf('재회운') >= 0);
+    ok('?theme=reunion: 상대 생년월일 칸 노출·맞춤 안내', dd.getElementById('partnerRow').hidden === false &&
+      dd.getElementById('partnerLabel').textContent.indexOf('그 사람') >= 0);
+    ok('?theme=reunion: 버튼·제목 맞춤', dd.getElementById('calcBtn').textContent === '재회운 보기 · 무료' &&
+      dd.getElementById('calcTitle').textContent.indexOf('재회사주') >= 0, dd.getElementById('calcBtn').textContent);
+    ok('?theme=reunion: 홈 히어로·운세 목록은 theme-mode로 숨김', dd.body.classList.contains('theme-mode'));
+    change(w, dd.getElementById('birthDate'), '1993-10-22');
+    dd.getElementById('birthTime').value = '08:00';
+    dd.getElementById('partnerDate').value = '1992-03-04';
+    dd.getElementById('sajuForm').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+    await wait(350);
+    ok('재회운 제출 → 재회운 결과 하나만', dd.getElementById('view-result').classList.contains('active') &&
+      !!dd.querySelector('.theme-result[data-theme-result="reunion"]') &&
+      dd.querySelector('.result-title').textContent.indexOf('재회') >= 0 && OTHER_SECTIONS.every((id) => !dd.getElementById(id)));
+    ok('재회운 결과: 상대 일간·일주 한 줄', !!dd.querySelector('.result-partner') &&
+      dd.querySelector('.result-partner').textContent.indexOf('일간') >= 0 &&
+      dd.querySelector('.result-partner').textContent.indexOf('일주') >= 0);
+    ok('재회운 결과: 3장에 상대 사주 반영', w.__yw.state.reading.chapters[2].body.join(' ').indexOf('상대의 일간') >= 0);
+    ok('재회운 결과: 테마 질문·티저·캐릭터', dd.getElementById('resultRoot').textContent.indexOf('은비호') >= 0);
+    domT.window.close();
+
+    const domW = loadPage('index.html', '?theme=wealth', { gumiya_shrine_v1: '1' });
+    const ww = domW.window, dw = ww.document;
+    await wait(400);
+    ok('?theme=wealth: 금전운 맞춤 진입·상대 칸 숨김', dw.getElementById('themeEntry').textContent.indexOf('내 돈은 어디로') >= 0 &&
+      dw.getElementById('partnerRow').hidden === true && dw.getElementById('calcBtn').textContent === '금전운 보기 · 무료');
+    dw.getElementById('birthDate').value = '1993-10-22';
+    dw.getElementById('birthTime').value = '08:00';
+    dw.getElementById('sajuForm').dispatchEvent(new ww.Event('submit', { bubbles: true, cancelable: true }));
+    await wait(350);
+    ok('금전운 제출 → 금전운 결과 하나만', !!dw.querySelector('.theme-result[data-theme-result="wealth"]') &&
+      OTHER_SECTIONS.every((id) => !dw.getElementById(id)) &&
+      dw.getElementById('resultRoot').textContent.indexOf('금전운') < 0); // 제목은 '금여우의 재물 흐름'
+    domW.window.close();
+  }
 
   /* ================= 3. XSS — 입력·localStorage ================= */
   {
@@ -385,17 +374,25 @@ function change(win, el, value) { el.value = value; el.dispatchEvent(new win.Eve
     ok('보관함 localStorage XSS 무력화', w.__xss === undefined && !dd.querySelector('#savedList img[src="x"]') &&
       dd.getElementById('savedList').textContent.indexOf('<img src=x') >= 0);
 
-    // 입력값에 HTML을 넣고 계산 → innerHTML 어디에도 주입되지 않음
+    // 질문 입력에 HTML을 넣고 계산 → innerHTML 어디에도 주입되지 않음
     change(w, dd.getElementById('birthDate'), '1993-10-22');
     dd.getElementById('birthTime').value = '08:00';
     dd.getElementById('timeUnknown').checked = false;
-    dd.getElementById('userName').value = '<img src=x onerror="window.__xss=4">';
-    dd.getElementById('userConcern').value = '<svg onload="window.__xss=5">이직';
     dd.getElementById('sajuForm').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
     await wait(320);
-    if (dd.getElementById('storyOverlay') && !dd.getElementById('storyOverlay').hidden) click(w, dd.getElementById('storyClose'));
-    ok('사용자 입력 XSS 무력화', w.__xss === undefined && !dd.querySelector('#resultRoot img[src="x"]') && !dd.querySelector('#resultRoot svg[onload]'));
-    ok('사용자 입력은 텍스트로 보존', dd.getElementById('resultRoot').textContent.indexOf('<img src=x') >= 0);
+    // 잠금 테마 → 간단히 질문은 잠금이므로 결제 후 직접 질문으로 검사
+    if (dd.getElementById('unlockBtn')) {
+      click(w, dd.getElementById('unlockBtn'));
+      await wait(60);
+      if (dd.getElementById('payCta')) click(w, dd.getElementById('payCta'));
+      await wait(200);
+    }
+    const qi = dd.getElementById('qaInput');
+    qi.value = '<img src=x onerror="window.__xss=4"><svg onload="window.__xss=5">이직';
+    dd.getElementById('qaForm').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+    await wait(120);
+    ok('사용자 질문 XSS 무력화', w.__xss === undefined && !dd.querySelector('#qaAnswer img[src="x"]') && !dd.querySelector('#qaAnswer svg[onload]'));
+    ok('사용자 질문은 텍스트로 보존', dd.getElementById('qaAnswer').textContent.indexOf('<img src=x') >= 0);
     dom2.window.close();
   }
 
@@ -405,6 +402,7 @@ function change(win, el, value) { el.value = value; el.dispatchEvent(new win.Eve
     const w = dom3.window, dd = w.document;
     await wait(450);
     ok('URL id 파라미터 XSS 무력화', w.__xss === undefined && !dd.querySelector('img[src="x"]') && !!dd.getElementById('resultRoot'));
+    ok('URL id에 없는 테마 → 기본 평생운으로 안전하게', w.__yw.state.theme.id === 'life');
     dom3.window.close();
   }
 
@@ -416,20 +414,22 @@ function change(win, el, value) { el.value = value; el.dispatchEvent(new win.Eve
     change(w, dd.getElementById('birthDate'), '1993-10-22');
     dd.getElementById('birthTime').value = '08:00';
     dd.getElementById('timeUnknown').checked = false;
-    dd.getElementById('userName').value = '유진';
-    dd.getElementById('userConcern').value = '유진 test@example.com 010-1234-5678로 연락해줘';
     dd.getElementById('sajuForm').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
     await wait(320);
     const sent = [];
     w.fetch = function (url, opts) { if (String(url).indexOf('/api/interpret') >= 0) sent.push(JSON.parse(opts.body)); return Promise.resolve({ ok: false, json: async () => null }); };
-    // 데모 결제 후 AI 요청을 다시 유도
-    if (dd.getElementById('storyOverlay') && !dd.getElementById('storyOverlay').hidden) click(w, dd.getElementById('storyClose'));
     const ub = dd.getElementById('unlockBtn');
     if (ub) { click(w, ub); await wait(60); const c = dd.getElementById('payCta'); if (c) click(w, c); await wait(180); }
+    const qi = dd.getElementById('qaInput');
+    qi.value = '유진 test@example.com 010-1234-5678로 연락해줘';
+    dd.getElementById('qaForm').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+    await wait(120);
     const body = sent[sent.length - 1];
-    ok('고민 문장 이름·이메일·전화 마스킹', !!body && body.situation.concern.indexOf('유진') < 0 && body.situation.concern.indexOf('test@example.com') < 0 &&
-      body.situation.concern.indexOf('010-1234-5678') < 0 && body.situation.concern.indexOf('[이메일]') >= 0 && body.situation.concern.indexOf('[연락처]') >= 0,
-      body && body.situation.concern);
+    ok('질문 문장 이메일·전화 마스킹', !!body && body.question.indexOf('유진') >= 0 &&
+      body.question.indexOf('test@example.com') < 0 && body.question.indexOf('010-1234-5678') < 0 &&
+      body.question.indexOf('[이메일]') >= 0 && body.question.indexOf('[연락처]') >= 0, body && body.question);
+    ok('AI 요청에 출생지·달력·나이 없음', !!body && !('city' in body.sajuSummary) && !('calendar' in body.sajuSummary) &&
+      !('age' in body.sajuSummary));
     dom4.window.close();
   }
 

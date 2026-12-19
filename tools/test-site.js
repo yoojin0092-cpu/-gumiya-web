@@ -91,6 +91,19 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     String(d.querySelectorAll('#allGrid .theme-card').length));
   ok('신규 테마 카드(속궁합·토정비결)', !!d.querySelector('[data-theme="skinship"]') && !!d.querySelector('[data-theme="tojeong"]'));
 
+  // 요청으로 뺀 입력칸·기능이 완전히 사라졌는지
+  ['userName', 'userConcern', 'bloodSeg', 'jobSeg', 'tarotBox', 'tarotPicker', 'tarotDrawBtn', 'themePick'].forEach((id) => {
+    ok('제거된 입력/기능 없음: #' + id, !d.getElementById(id));
+  });
+  ok('입력 폼에 닉네임·혈액형·직업·고민·타로 문구 없음', !/닉네임|혈액형|현재 직업|가장 궁금한|타로/.test(d.getElementById('sajuForm').textContent));
+  ok('출생지 = 나라 선택(기본 대한민국)', d.getElementById('birthCity').value === 'kr' &&
+    d.getElementById('birthCity').options[0].textContent.indexOf('대한민국') >= 0 &&
+    d.getElementById('birthCity').options.length >= 8, d.getElementById('birthCity').options.length + ' / ' + d.getElementById('birthCity').value);
+  ok('테마별 진입 섹션은 처음엔 숨김', d.getElementById('themeEntry').hidden === true);
+  ok('신당 인트로는 HTML에 정적으로 보임(첫 페인트부터)', fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
+    .indexOf('<div class="shrine" id="shrineIntro" role="dialog"') >= 0 &&
+    !!d.getElementById('shrinePoster') && d.getElementById('shrinePoster').getAttribute('src') === 'assets/webp/hero-gumiho.webp');
+
   ok('오늘의 기운 배지', /^[가-힣]{2}$/.test(d.getElementById('energyBadge').textContent), d.getElementById('energyBadge').textContent);
   ok('오늘의 기운 문구', d.getElementById('energyText').textContent.length > 8, d.getElementById('energyText').textContent);
 
@@ -171,6 +184,20 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
   ok('기둥 4개 렌더', d.querySelectorAll('#resultRoot .pillar').length === 4);
   ok('일주 표시(병자)', root.textContent.indexOf('병자') >= 0);
   ok('한 줄 결론 무료 노출', d.querySelector('#resultRoot .one-line').textContent.length > 20);
+  ok('기본 진입(운세 미선택)은 평생운 테마로 집중', window.__yw.state.theme.id === 'life' &&
+    !!d.querySelector('.theme-result[data-theme-result="life"]') &&
+    d.querySelector('.result-title').textContent.indexOf('평생운') >= 0, window.__yw.state.theme.id);
+  ok('결과에는 선택한 테마 하나만 — 다른 운세 섹션 없음',
+    ['sec-cross', 'sec-allin', 'sec-year', 'sec-month', 'sec-fit', 'sec-compat', 'reportNav', 'sigCard', 'mbtiCard', 'shareCard', 'todayCard']
+      .every((id) => !d.getElementById(id)));
+  ok('계산 근거(원국·오행·대운)는 접힌 details 안에', (function () {
+    const core = d.getElementById('resultCore');
+    return !!core && core.tagName === 'DETAILS' && core.open === false && core.querySelectorAll('.pillar').length === 4 &&
+      !!core.querySelector('table.data') && core.querySelectorAll('.daeun-item').length === 8 &&
+      core.querySelectorAll('.balance-seg').length === 5;
+  })());
+  ok('결과 머리말에 캐릭터·입력 정보', d.querySelector('#resultRoot .result-sub').textContent.indexOf('청산도사') >= 0 &&
+    d.querySelector('#resultRoot .result-sub').textContent.indexOf('여') >= 0);
 
   const teaserCh = d.getElementById('teaserChapter');
   const teaserLead = d.getElementById('teaserLead');
@@ -188,7 +215,7 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
   ok('티저 잠금 안내·열기 버튼', (function () {
     const lk = d.getElementById('teaserLock');
     return !!lk && lk.textContent.indexOf('1장 나머지') >= 0 && lk.textContent.indexOf('첫 체험 990원') >= 0 &&
-      !!lk.querySelector('.teaser-cta[data-unlock="reunion"]');
+      !!lk.querySelector('.teaser-cta[data-unlock="life"]');
   })(), d.getElementById('teaserLock') && d.getElementById('teaserLock').textContent);
   ok('맛보기 배지 문구', (function () {
     const b = root.querySelector('.price-badge.paid');
@@ -223,10 +250,7 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
   ok('오행 밸런스 게이지', !!bal && d.querySelectorAll('#resultRoot .balance-seg').length === 5);
   ok('오행 막대 5개', d.querySelectorAll('#resultRoot .elem-bar').length === 5);
   ok('밸런스 점수 0~100', bal && +bal.getAttribute('data-score') >= 0 && +bal.getAttribute('data-score') <= 100, bal && bal.getAttribute('data-score'));
-  ok('오늘 카드 존재', !!d.getElementById('todayCard') && d.getElementById('todayCard').textContent.indexOf('나와 오늘의 궁합') >= 0);
-  ok('요약 카드 존재', !!d.getElementById('shareCard'));
-  ok('요약 카드에 용신·구미야', d.getElementById('shareCard').textContent.indexOf('용신') >= 0 && d.getElementById('shareCard').textContent.indexOf('구미야') >= 0);
-  ok('요약 복사 버튼', !!d.getElementById('copyCardBtn'));
+  ok('평생운 결과에는 오늘 카드·별도 요약 카드가 섞이지 않는다', !d.getElementById('todayCard') && !d.getElementById('shareCard'));
 
   /* 결과 하단 4종 공유 박스 — 복사·저장·결과 공유·사이트 공유 */
   const sbBox = d.getElementById('shareBox');
@@ -367,32 +391,23 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     ok('배지 프리뷰 닫기', d.getElementById('storyOverlay').hidden);
   }
 
-  /* ---------- 2-c. 현재 상황 입력이 즉시 반영 ---------- */
+  /* ---------- 2-c. 선택 정보(연애 상태)만 반영 · 이름·직업·고민 없음 ---------- */
   {
     const fire = (el, type) => el.dispatchEvent(new window.Event(type, { bubbles: true }));
-    ok('이름 입력칸', !!d.getElementById('userName'));
-    ok('연애 상태 선택 4개', d.querySelectorAll('#relationSeg button').length === 4);
-    ok('직업 선택 6개', d.querySelectorAll('#jobSeg button').length === 6);
-    ok('고민 입력칸', !!d.getElementById('userConcern'));
+    ok('연애 상태 선택 4개(선택 정보 안)', d.querySelectorAll('#relationSeg button').length === 4);
+    ok('MBTI 선택은 선택 정보 접힌 칸 안', (function () {
+      const box = d.getElementById('optionalBox');
+      return !!box && box.tagName === 'DETAILS' && !!box.querySelector('#myMbti') && !!box.querySelector('#relationSeg');
+    })());
+    ok('직업·고민·이름 입력칸 없음', !d.getElementById('jobSeg') && !d.getElementById('userConcern') && !d.getElementById('userName'));
 
-    d.getElementById('userName').value = '유진';
-    fire(d.getElementById('userName'), 'input');
     d.querySelector('#relationSeg button[data-rel="솔로"]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    d.querySelector('#jobSeg button[data-job="직장인"]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    d.getElementById('userConcern').value = '이직을 해야 할지 모르겠어요';
-    fire(d.getElementById('userConcern'), 'input');
-    await wait(600);
-
-    const row = d.getElementById('sitRow');
-    ok('상황 칩 노출', !!row && row.textContent.indexOf('유진') >= 0 && row.textContent.indexOf('솔로') >= 0 &&
-      row.textContent.indexOf('직장인') >= 0, row && row.textContent);
-    const rootText = d.getElementById('resultRoot').textContent;
-    ok('고민이 풀이 문장에 반영', rootText.indexOf('이직을 해야 할지 모르겠어요') >= 0);
-    ok('이름이 1장 도입부에 반영', d.querySelector('#resultRoot .chapter p.voice').textContent.indexOf('유진') >= 0,
-      d.querySelector('#resultRoot .chapter p.voice').textContent);
-    const firstChapter = d.querySelector('#resultRoot .chapter').textContent;
-    ok('잠금 티저에는 연애·직업·고민 문장 미노출', firstChapter.indexOf('지금은 솔로 · 직장인 자리') < 0 &&
-      firstChapter.indexOf('이직을 해야 할지 모르겠어요') < 0, firstChapter.slice(-120));
+    await wait(450);
+    ok('연애 상태 선택 반영', window.__yw.state.relation === '솔로');
+    const chap = window.__yw.state.reading.chapters.map((c) => c.body.join(' ')).join(' ');
+    ok('연애 상태가 풀이 문장에 반영', chap.indexOf('지금은 혼자라고 하셨죠') >= 0);
+    ok('잠금 티저에는 연애 상태 문장 미노출', d.getElementById('teaserChapter').textContent.indexOf('지금은 혼자라고') < 0);
+    ok('결과에 상황 칩 없음', !d.getElementById('sitRow'));
     ok('연애 상태 다시 누르면 해제', (function () {
       d.querySelector('#relationSeg button[data-rel="솔로"]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
       return window.__yw.state.relation === '';
@@ -400,17 +415,14 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     await wait(400);
   }
 
-  /* ---------- 2-d. 테마 티저 · FAQ 아코디언 ---------- */
+  /* ---------- 2-d. 테마 티저 ---------- */
   {
     ok('잠금 전 티저 카드', !!d.getElementById('teaserCard'));
     ok('티저 3줄', d.querySelectorAll('#teaserCard .teaser-list li').length === 3,
       String(d.querySelectorAll('#teaserCard .teaser-list li').length));
     ok('티저 마스킹 표기', /O{1,}월|OO/.test(d.getElementById('teaserCard').textContent),
       d.getElementById('teaserCard').textContent.slice(0, 60));
-    ok('FAQ 아코디언', d.querySelectorAll('#faqCard details.faq-item').length >= 4,
-      String(d.querySelectorAll('#faqCard details.faq-item').length));
-    ok('FAQ 질문·답', d.querySelector('#faqCard details.faq-item summary').textContent.length > 5 &&
-      d.querySelector('#faqCard details.faq-item p').textContent.length > 10);
+    ok('집중 결과에는 FAQ 아코디언을 싣지 않는다', !d.getElementById('faqCard'));
   }
 
   /* ---------- 3. 잠긴 Q&A (유료 테마는 첫 질문도 잠금) ---------- */
@@ -466,8 +478,7 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
   ok('결제 후 맛보기 잠금 해제', !d.getElementById('teaserChapter') && !d.querySelector('#resultRoot .teaser-blur') && !d.getElementById('qaTeaser'));
   {
     const fullCh1 = d.querySelector('#resultRoot .chapter[data-chapter="1"]').textContent;
-    ok('결제 후 1장에 나머지 본문·상황 문장 노출', fullCh1.indexOf('일주는 병자') >= 0 &&
-      fullCh1.indexOf('지금은 직장인 자리') >= 0 && fullCh1.indexOf('이직을 해야 할지 모르겠어요') >= 0,
+    ok('결제 후 1장에 나머지 본문 노출', fullCh1.indexOf('일주는 병자') >= 0 && fullCh1.length > 300,
       fullCh1.slice(-160));
   }
   ok('결제 후 페이월 사라짐', !d.getElementById('paywallCard'));
@@ -476,6 +487,15 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
   ok('열람권 localStorage 저장', !!unlocks.reunion && unlocks.reunion.themeId === 'reunion', JSON.stringify(unlocks.reunion || {}));
   ok('첫 체험 990원 결제 기록', unlocks.reunion && unlocks.reunion.first === true && unlocks.reunion.amount === 990 && unlocks.reunion.price === 990,
     JSON.stringify(unlocks.reunion || {}));
+  ok('문맥에 제거된 항목(혈액형·타로·이름·직업·고민) 저장 없음', (function () {
+    const cx = JSON.parse(window.localStorage.getItem('gumiya_context_v1') || '{}');
+    return !(cx.saju && cx.saju.extra) && JSON.stringify(cx).indexOf('blood') < 0 && JSON.stringify(cx).indexOf('tarot') < 0 &&
+      JSON.stringify(cx).indexOf('job') < 0 && JSON.stringify(cx).indexOf('concern') < 0;
+  })());
+  ok('문맥의 출생지 보정값 = 대한민국(-32분)', (function () {
+    const cx = JSON.parse(window.localStorage.getItem('gumiya_context_v1') || '{}');
+    return !!(cx.saju && cx.saju.opts && cx.saju.opts.longitudeMin === -32 && cx.saju.opts.city === 'kr');
+  })());
 
   const qaAfter = d.getElementById('qaInput');
   ok('결제 후 직접 질문 활성', !!qaAfter && !qaAfter.disabled);
@@ -517,8 +537,8 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     const dom3 = loadPage('index.html', '', { gumiya_context_v1: ctx, gumiya_shrine_v1: '1' });
     await wait(800);
     const d3 = dom3.window.document;
-    ok('재방문 초기화: 이름 비움', d3.getElementById('userName').value === '', d3.getElementById('userName').value);
-    ok('재방문 초기화: 고민 비움', d3.getElementById('userConcern').value === '', d3.getElementById('userConcern').value);
+    ok('재방문 초기화: 생년월일·시각 비움', d3.getElementById('birthDate').value === '' && d3.getElementById('birthTime').value === '');
+    ok('재방문 초기화: 출생지 기본 대한민국', d3.getElementById('birthCity').value === 'kr');
     dom3.window.close();
   }
 
@@ -603,12 +623,11 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
   /* ---------- 8-b. 음력 · 출생지 · MBTI · 즉시 재계산 ---------- */
   {
     ok('달력 기준 선택 상자', !!d.getElementById('calendarMode'));
-    ok('출생지 선택 상자 167곳 + 보정 안 함', d.getElementById('birthCity').options.length === 168,
+    ok('출생지 = 나라 선택(8곳 이상)', d.getElementById('birthCity').options.length >= 8,
       String(d.getElementById('birthCity').options.length));
-    ok('출생지 시·도별 묶음(optgroup 16개)', d.getElementById('birthCity').querySelectorAll('optgroup').length === 16,
-      String(d.getElementById('birthCity').querySelectorAll('optgroup').length));
-    ok('기존 12개 도시 key 유지', ['seoul', 'busan', 'daegu', 'incheon', 'gwangju', 'daejeon', 'ulsan', 'jeju', 'gangneung', 'jeonju', 'cheongju', 'mokpo']
+    ok('나라 목록: 대한민국·미국·일본·중국·캐나다·호주·영국·기타', ['kr', 'us', 'jp', 'cn', 'ca', 'au', 'gb', 'other']
       .every((k) => !!d.querySelector('#birthCity option[value="' + k + '"]')));
+    ok('출생지 기본값 = 대한민국', d.getElementById('birthCity').value === 'kr');
     ok('자시 관법 선택 3종(정자시 기본)', d.getElementById('jaMode').options.length === 3 &&
       d.getElementById('jaMode').value === 'jasi' &&
       ['jasi', 'splitJasi', 'midnight'].every((v) => !!d.querySelector('#jaMode option[value="' + v + '"]')),
@@ -648,15 +667,23 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     ok('윤달 입력 계산 성공', /양력 2023년 3월 22일/.test(d.getElementById('calendarNote').textContent),
       d.getElementById('calendarNote').textContent);
 
-    // 출생지 변경 → 그 자리에서 다시 계산
+    // 출생지(나라) 변경 → 그 자리에서 다시 계산
     const beforeLon = window.__yw.state.saju.flags.longitudeMin;
-    d.getElementById('birthCity').value = 'busan';
+    d.getElementById('birthCity').value = 'us';
     fire(d.getElementById('birthCity'), 'change');
     await wait(250);
-    ok('출생지 바꾸면 즉시 재계산', window.__yw.state.saju.flags.longitudeMin === -24,
+    ok('출생지 미국으로 바꾸면 즉시 재계산(-8분)', window.__yw.state.saju.flags.longitudeMin === -8,
       'before ' + beforeLon + ' → ' + window.__yw.state.saju.flags.longitudeMin);
-    ok('출생지 안내 문구 갱신', d.getElementById('cityNote').textContent.indexOf('부산') >= 0,
+    ok('출생지 안내 문구 갱신(미국)', d.getElementById('cityNote').textContent.indexOf('미국') >= 0,
       d.getElementById('cityNote').textContent);
+    ok('외국 출생지는 서머타임 자동 보정을 적용하지 않는다', window.__yw.state.saju.flags.dstApplied === false);
+    d.getElementById('birthCity').value = 'kr';
+    fire(d.getElementById('birthCity'), 'change');
+    await wait(200);
+    ok('대한민국으로 되돌리면 -32분', window.__yw.state.saju.flags.longitudeMin === -32);
+    d.getElementById('birthCity').value = 'us';
+    fire(d.getElementById('birthCity'), 'change');
+    await wait(200);
 
 
     // 성별 전환 → 대운 방향까지 즉시 갱신
@@ -684,28 +711,21 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     ok('AI 고지가 질문 입력칸보다 앞에 온다', !!aiNotice && !!d.getElementById('qaForm') &&
       (aiNotice.compareDocumentPosition(d.getElementById('qaForm')) & window.Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
 
-    // MBTI 카드
-    const card = d.getElementById('mbtiCard');
-    ok('MBTI 카드 렌더', !!card && /^[EI][SN][TF][JP]$/.test(card.getAttribute('data-mbti')),
-      card && card.getAttribute('data-mbti'));
-    ok('MBTI 축 근거 4개', card && card.querySelectorAll('.mbti-axis').length === 4);
-    ok('찰떡·주의 유형 노출', card && card.querySelectorAll('.mp-col li').length >= 4,
-      card && String(card.querySelectorAll('.mp-col li').length));
-    ok('MBTI 안내 문구', card && card.textContent.indexOf('본캐') >= 0);
-
-    // 내 MBTI를 넣으면 비교 문구
+    // MBTI는 선택 정보로만 쓰고, 별도 MBTI 카드는 결과에 싣지 않는다
+    ok('집중 결과에 별도 MBTI 카드 없음', !d.getElementById('mbtiCard'));
     d.getElementById('myMbti').value = 'ENFP';
     fire(d.getElementById('myMbti'), 'change');
     await wait(250);
-    const card2 = d.getElementById('mbtiCard');
-    ok('내 MBTI 입력 시 비교', card2 && card2.textContent.indexOf('ENFP') >= 0 && card2.textContent.indexOf('사주로 추정') >= 0,
-      card2 && card2.textContent.slice(0, 80));
+    ok('내 MBTI 입력이 해설 요약에 반영', (function () {
+      const cx = JSON.parse(window.localStorage.getItem('gumiya_context_v1') || '{}');
+      return !!(cx.saju && cx.saju.summary && cx.saju.summary.sajuMbti && cx.saju.summary.sajuMbti.known === 'ENFP');
+    })());
 
     // API 요약에 달력·출생지·MBTI 팩트가 담기는지 (문맥 저장으로 확인)
     const ctx = JSON.parse(window.localStorage.getItem('gumiya_context_v1') || '{}');
     ok('AI 요약에 달력 팩트', !!(ctx.saju && ctx.saju.summary && /음력/.test(ctx.saju.summary.calendar || '')),
       ctx.saju && ctx.saju.summary && ctx.saju.summary.calendar);
-    ok('AI 요약에 출생지 팩트', !!(ctx.saju && ctx.saju.summary && ctx.saju.summary.city === '부산'),
+    ok('AI 요약에 출생지(나라) 팩트', !!(ctx.saju && ctx.saju.summary && ctx.saju.summary.city === '미국'),
       ctx.saju && ctx.saju.summary && ctx.saju.summary.city);
     ok('AI 요약에 MBTI 팩트', !!(ctx.saju && ctx.saju.summary && ctx.saju.summary.sajuMbti &&
       /^[EI][SN][TF][JP]$/.test(ctx.saju.summary.sajuMbti.estimated)),
@@ -714,6 +734,8 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     // 원래대로 되돌리기
     d.getElementById('calendarMode').value = 'solar';
     fire(d.getElementById('calendarMode'), 'change');
+    d.getElementById('birthCity').value = 'kr';
+    fire(d.getElementById('birthCity'), 'change');
     d.getElementById('birthDate').value = '1993-10-22';
     d.getElementById('timeUnknown').checked = false;
     d.getElementById('birthTime').disabled = false;
@@ -755,132 +777,61 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     domJ.window.close();
   }
 
-  /* ---------- 8-c. 리포트 컴포넌트 (바로가기 · 시그니처 · 크로스 · 올인원 · 연간 · 월간 · 추천 · 궁합) ---------- */
+  /* ---------- 8-c. 단일 집중 결과 — 선택한 테마 하나만 깔끔하게 ---------- */
   {
     const q = (sel) => d.querySelectorAll(sel);
-    ok('바로가기 칩 7개', q('#reportNav .nav-chip').length === 7, String(q('#reportNav .nav-chip').length));
-    ok('바로가기 칩 이름', ['원국', '크로스', '올인원', '올해 운세', '월간', '꼭맞는 추천', '궁합'].every((name) =>
-      Array.from(q('#reportNav .nav-chip')).some((b) => b.textContent === name)));
-    ok('바로가기 대상 섹션 존재', ['sec-origin', 'sec-cross', 'sec-allin', 'sec-year', 'sec-month', 'sec-fit', 'sec-compat']
-      .every((id) => !!d.getElementById(id)));
+    ok('결과는 선택한 테마 하나(.theme-result)', q('#resultRoot .theme-result').length === 1 &&
+      d.querySelector('.theme-result').getAttribute('data-theme-result') === 'life');
+    ok('다른 운세 섹션(크로스·올인원·연간·월간·추천·궁합·시그니처) 없음',
+      ['sec-origin', 'sec-cross', 'sec-allin', 'sec-year', 'sec-month', 'sec-fit', 'sec-compat', 'reportNav', 'sigCard']
+        .every((id) => !d.getElementById(id)));
+    ok('별자리·혈액형·타로 관련 요소·문구 없음', !q('#resultRoot .zodiac-row, #resultRoot .tarot-result, #resultRoot .allin-card').length &&
+      !/별자리|혈액형|타로|올인원/.test(d.getElementById('resultRoot').textContent));
+    ok('결과에는 선택한 테마의 장만 — 다른 테마 내용 없음', q('#resultRoot .theme-result .chapter').length === q('#resultRoot .chapter').length &&
+      q('#resultRoot .chapter').length === 5 && /평생운/.test(d.querySelector('.theme-result .result-title').textContent),
+      String(q('#resultRoot .chapter').length));
+    const core = d.getElementById('resultCore');
+    ok('계산 근거 details: 기본 접힘', !!core && core.tagName === 'DETAILS' && core.open === false);
+    ok('계산 근거에 4기둥·정밀 분석표·대운·오행 밸런스', !!core &&
+      core.querySelectorAll('.pillar').length === 4 && core.querySelectorAll('table.data tbody tr').length === 4 &&
+      core.querySelectorAll('.daeun-item').length === 8 && core.querySelectorAll('.balance-seg').length === 5);
+    ok('근거 태그 존재', q('#resultRoot .basis-chip').length >= 3, String(q('#resultRoot .basis-chip').length));
+    ok('1:1 질문(AI 안내 고지 포함) 유지', !!d.getElementById('qaBox') && !!d.querySelector('#qaBox .ai-notice') &&
+      d.querySelector('#qaBox .ai-notice').textContent.indexOf('생성형 AI(Google Gemini)가 생성합니다') >= 0);
+    ok('AI 해설 영역 유지', !!d.getElementById('aiReading'));
+    ok('공유 박스 유지', !!d.getElementById('shareBox') && ['sbCopyBtn', 'sbSaveBtn', 'sbResultBtn', 'sbSiteBtn'].every((id) => !!d.getElementById(id)));
 
-    /* 시그니처 배지 카드 */
-    const sig = d.getElementById('sigCard');
-    ok('시그니처 카드', !!sig && /을 품은|를 품은/.test(sig.querySelector('.sig-title').textContent),
-      sig && sig.querySelector('.sig-title').textContent);
-    ok('시그니처 배지 3개', sig && sig.querySelectorAll('.sig-badges .sb').length === 3);
-    ok('시그니처 일치도·용신', sig && /일치도 \d+%/.test(sig.textContent) && sig.textContent.indexOf('용신') >= 0);
-
-    /* 크로스 */
-    ok('크로스 도넛', !!d.querySelector('#sec-cross .donut'));
-    ok('크로스 일치도 표시', /일치도/.test(d.querySelector('#sec-cross .donut-center').textContent));
-    ok('크로스 오행 듀얼 바 5행', q('#sec-cross .duo').length === 5, String(q('#sec-cross .duo').length));
-    ok('크로스 듀얼 바 2줄', q('#sec-cross .duo')[0] && q('#sec-cross .duo')[0].querySelectorAll('.duo-track').length === 2);
-    ok('크로스 관계형 배지', ['일치형', '뿌리강화형', '발산형', '단련형', '보완형'].some((name) =>
-      d.querySelector('#sec-cross .cross-rel').textContent.indexOf(name) >= 0));
-    ok('크로스 해설 문단', d.querySelector('#sec-cross .cross-text').textContent.length > 60);
-
-    /* 올인원 */
-    ok('올인원 뱃지 5개', q('#sec-allin .ai-badge').length === 5, String(q('#sec-allin .ai-badge').length));
-    ok('올인원 별자리 행', /자리/.test(d.querySelector('#sec-allin .zr-sign').textContent),
-      d.querySelector('#sec-allin .zr-sign').textContent);
-    ok('올인원 해설 5줄 이상', q('#sec-allin .ai-line').length >= 5, String(q('#sec-allin .ai-line').length));
-    ok('올인원 도넛', !!d.querySelector('#sec-allin .donut'));
-
-    /* 연간 */
-    ok('연간 도넛', !!d.querySelector('#sec-year .donut'));
-    ok('연간 5대 영역 게이지', q('#sec-year .gauge-row').length === 5, String(q('#sec-year .gauge-row').length));
-    ok('연간 상·하반기 카드', q('#sec-year .half-card').length === 2);
-    ok('연간 기회·조심할 달', q('#sec-year .mh').length === 2 &&
-      d.querySelector('#sec-year .mh.good').textContent.indexOf('기회의 달') >= 0);
-
-    /* 월간 */
-    ok('월간 막대 13개(이번 달 포함)', q('#monthChart .mbar').length === 13, String(q('#monthChart .mbar').length));
-    ok('월간 첫 탭 = 이번 달', q('#monthChart .mbar')[0].getAttribute('data-month') === 'now' &&
-      q('#monthChart .mbar')[0].classList.contains('on'));
-    ok('월간 세로 막대 높이', (function () {
-      const bar = q('#monthChart .mbar')[1].querySelector('.mbar-track i');
-      return bar && /height:\s*\d+%/.test(bar.getAttribute('style'));
-    })());
-    const beforeMonth = d.querySelector('#monthDetail .md-title').textContent;
-    q('#monthChart .mbar')[4].dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    /* 테마별 맞춤 진입 — 홈 테마 카드를 누르면 그 운세 전용 화면으로 */
+    const domHome = loadPage('index.html', '#sectionsContainer', { gumiya_shrine_v1: '1' });
+    await wait(500);
+    const w = domHome.window, dd = w.document;
+    ok('테마 카드 클릭 전에는 theme-mode 아님', !dd.body.classList.contains('theme-mode'));
+    dd.querySelector('#sectionsContainer [data-theme="reunion"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
     await wait(120);
-    const afterMonth = d.querySelector('#monthDetail .md-title').textContent;
-    ok('달을 누르면 상세가 바뀐다', beforeMonth !== afterMonth, beforeMonth + ' → ' + afterMonth);
-    ok('선택한 달 탭 활성', q('#monthChart .mbar')[4].classList.contains('on') &&
-      q('#monthChart .mbar')[4].getAttribute('aria-selected') === 'true');
-    ok('월 상세 4대 영역', (function () {
-      const labels = Array.from(q('#monthDetail .ma-label')).map((x) => x.textContent);
-      return labels.length === 4 && labels.every((t) => /직업|재물|연애|건강/.test(t));
-    })());
-    ok('월 상세 하면 좋은 일·피할 일', /하면 좋은 일/.test(d.querySelector('#monthDetail').textContent) &&
-      /피하면 좋은 일/.test(d.querySelector('#monthDetail').textContent));
-    ok('월 상세 행운의 날', /행운의 날/.test(d.querySelector('#monthDetail').textContent) &&
-      q('#monthDetail .day-chip.lucky').length >= 1, String(q('#monthDetail .day-chip.lucky').length));
-    ok('월 상세 조심할 날', /조심할 날/.test(d.querySelector('#monthDetail').textContent) &&
-      q('#monthDetail .day-chip.care').length >= 1, String(q('#monthDetail .day-chip.care').length));
+    ok('테마 카드 클릭 → 그 운세 맞춤 진입 화면', dd.body.classList.contains('theme-mode') &&
+      dd.getElementById('themeEntry').hidden === false && dd.getElementById('view-home').classList.contains('active'));
+    ok('재회운 진입: 맞춤 제목·설명·질문', (function () {
+      const te = dd.getElementById('themeEntry');
+      return te.textContent.indexOf('재회') >= 0 && te.textContent.indexOf('다시 연락 올까') >= 0 &&
+        te.textContent.indexOf('질문') >= 0 && te.textContent.indexOf('이 번 풀이의 질문') >= 0;
+    })(), dd.getElementById('themeEntry').textContent.replace(/\s+/g, ' ').slice(0, 90));
+    ok('재회운 진입: 상대 생년월일 칸 노출·안내 문구', dd.getElementById('partnerRow').hidden === false &&
+      dd.getElementById('partnerLabel').textContent.indexOf('그 사람') >= 0 &&
+      dd.getElementById('partnerHint').textContent.indexOf('두 사람') >= 0);
+    ok('재회운 진입: 버튼 문구가 그 운세에 맞춤', dd.getElementById('calcBtn').textContent === '재회운 보기 · 무료',
+      dd.getElementById('calcBtn').textContent);
+    ok('재회운 진입: 다른 운세 목록·홈 소개는 숨김 클래스', dd.body.classList.contains('theme-mode'));
+    dd.getElementById('themeBackBtn').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+    await wait(80);
+    ok('돌아가기 → 기본 홈 상태', !dd.body.classList.contains('theme-mode') && dd.getElementById('themeEntry').hidden === true &&
+      w.__yw.state.theme === null && dd.getElementById('calcBtn').textContent.indexOf('내 사주 보기') >= 0);
 
-    /* 꼭맞는 추천 */
-    ok('추천 카드 12개', q('#sec-fit .fit-card').length === 12, String(q('#sec-fit .fit-card').length));
-    ok('추천 근거 태그', q('#sec-fit .fc-tag').length >= 12, String(q('#sec-fit .fc-tag').length));
-    ok('추천 컬러 헥스 칩', q('#sec-fit [data-cat="color"] .fc-hex').length >= 1);
-    ok('추천 면접 전략', q('#sec-fit [data-cat="interview"] .fc-flash li').length >= 4);
-    ok('추천 행운 세트', q('#sec-fit [data-cat="lucky"] .fs-item').length === 4);
-
-    /* 궁합 */
-    ok('관계 유형 칩 7개', q('#sec-compat .rel-chip').length === 7, String(q('#sec-compat .rel-chip').length));
-    d.getElementById('compatDate').value = '1996-03-14';
-    d.getElementById('compatBtn').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    await wait(150);
-    ok('궁합 점수 렌더', !!d.querySelector('#compatResult .compat-score') &&
-      /\d+점/.test(d.querySelector('#compatResult .compat-score').textContent),
-      d.querySelector('#compatResult .compat-score') && d.querySelector('#compatResult .compat-score').textContent);
-    ok('궁합 상대 사주 표시', d.querySelector('#compatResult .compat-partner').textContent.indexOf('일간') >= 0);
-    ok('궁합 조언·주의 목록', q('#compatResult .cc-col').length === 2 && q('#compatResult .cc-col li').length >= 4);
-    const loveAdvice = d.querySelector('#compatResult .cc-col ul').textContent;
-    d.querySelector('#sec-compat [data-rel-key="work"]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    await wait(120);
-    ok('관계 유형을 바꾸면 조언이 바뀐다', d.querySelector('#compatResult .cc-col ul').textContent !== loveAdvice);
-    ok('관계 유형 활성 표시', d.querySelector('#sec-compat [data-rel-key="work"]').classList.contains('on'));
-    d.getElementById('compatMbti').value = 'ISTJ';
-    d.getElementById('compatMbti').dispatchEvent(new window.Event('change', { bubbles: true }));
-    await wait(120);
-    ok('상대 MBTI 넣으면 MBTI 문장', /ISTJ ×|× ISTJ/.test(d.querySelector('#compatResult').textContent),
-      d.querySelector('#compatResult').textContent.slice(-80));
-
-    /* 혈액형 · 타로 */
-    d.querySelector('#bloodSeg [data-blood="A"]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    await wait(250);
-    ok('혈액형 선택 활성', d.querySelector('#bloodSeg [data-blood="A"]').classList.contains('active'));
-    ok('올인원에 혈액형 반영', d.querySelectorAll('#sec-allin .ai-badge')[2].textContent.indexOf('A형') >= 0,
-      d.querySelectorAll('#sec-allin .ai-badge')[2].textContent);
-    ok('혈액형 선택지 5개(선택 안 함 포함)', q('#bloodSeg button').length === 5, String(q('#bloodSeg button').length));
-    d.querySelector('#bloodSeg [data-blood=""]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    await wait(250);
-    ok('선택 안 함 누르면 해제', d.querySelectorAll('#sec-allin .ai-badge')[2].textContent.indexOf('선택 안 함') >= 0,
-      d.querySelectorAll('#sec-allin .ai-badge')[2].textContent);
-    d.querySelector('#bloodSeg [data-blood="A"]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    await wait(250);
-    ok('타로 카드 22장 픽커', q('#tarotPicker .tarot-pick').length === 22, String(q('#tarotPicker .tarot-pick').length));
-    d.querySelector('#tarotPicker [data-tarot="13"]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    await wait(250);
-    ok('타로 선택 표시', d.getElementById('tarotPicked').textContent.indexOf('죽음') >= 0,
-      d.getElementById('tarotPicked').textContent);
-    ok('올인원에 타로 반영', d.querySelectorAll('#sec-allin .ai-badge')[4].textContent.indexOf('죽음') >= 0,
-      d.querySelectorAll('#sec-allin .ai-badge')[4].textContent);
-    ok('타로 결과 카드', !!d.querySelector('#sec-allin .tr-card') &&
-      d.querySelector('#sec-allin .tr-card').textContent.indexOf('죽음') >= 0);
-    d.getElementById('tarotDrawBtn').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    await wait(250);
-    ok('자동 추첨도 동작', d.getElementById('tarotPicked').textContent.indexOf('뽑은 카드') >= 0,
-      d.getElementById('tarotPicked').textContent);
-    ok('추첨 후 올인원 유지', q('#sec-allin .ai-badge').length === 5);
-
-    /* 되돌리기 */
-    d.querySelector('#bloodSeg [data-blood="A"]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    await wait(250);
-    ok('혈액형 다시 누르면 해제', d.querySelectorAll('#sec-allin .ai-badge')[2].textContent.indexOf('선택 안 함') >= 0,
-      d.querySelectorAll('#sec-allin .ai-badge')[2].textContent);
+    dd.querySelector('#sectionsContainer [data-theme="wealth"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+    await wait(100);
+    ok('금전운 진입: 금전운 맞춤 제목·상대 칸 숨김', dd.body.classList.contains('theme-mode') &&
+      dd.getElementById('themeEntry').textContent.indexOf('내 돈은 어디로') >= 0 &&
+      dd.getElementById('partnerRow').hidden === true && dd.getElementById('calcBtn').textContent === '금전운 보기 · 무료');
+    domHome.window.close();
   }
 
   /* ---------- 8-e. 첫 화면: 정지 게이트 없이 인트로 영상 즉시 자동재생(무음) → 첫 터치·소리 버튼에 소리 켜짐 → '내 사주 보기' ---------- */
@@ -906,10 +857,23 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     ok('영상 속성(muted·autoplay·loop·playsinline)', !!sv && sv.hasAttribute('autoplay') &&
       sv.hasAttribute('muted') && sv.hasAttribute('loop') && sv.hasAttribute('playsinline') &&
       sv.getAttribute('width') === '720' && sv.getAttribute('height') === '1280');
-    ok('영상 포스터 = 히어로 이미지', !!sv && sv.getAttribute('poster') === 'assets/webp/hero-gumiho.webp');
-    ok('오프닝 비주얼 로컬 에셋', (function () {
-      const img = sv && sv.querySelector('img');
-      return !!img && img.getAttribute('src').indexOf('assets/') === 0;
+    ok('포스터 이미지 = 히어로 이미지(영상과 별도 <img>)', (function () {
+      const p = sd.getElementById('shrinePoster');
+      return !!p && p.tagName === 'IMG' && p.getAttribute('src') === 'assets/webp/hero-gumiho.webp' &&
+        p.getAttribute('fetchpriority') === 'high';
+    })());
+    ok('인트로는 자바스크립트·영상 없이 HTML에 그대로 보인다', sd.getElementById('shrineIntro').hasAttribute('hidden') === false &&
+      /<img class="shrine-poster"/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')));
+    ok('인트로 스타일: opacity 0 진입 애니메이션 없음·포스터 상시 표시', (function () {
+      const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+      const shrineBlock = (css.match(/\.shrine \{[^}]*\}/) || [''])[0];
+      return shrineBlock.indexOf('animation') < 0 && /@keyframes shrinePosterDrift/.test(css) &&
+        /\.shrine-art\.is-video-ready \.shrine-video/.test(css) &&
+        /\.skip-intro \.shrine\s*\{\s*display:\s*none/.test(css);
+    })());
+    ok('영상은 실제 재생 전 opacity 0(포스터가 먼저 보임)', (function () {
+      const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+      return /\.shrine-video \{[^}]*opacity:\s*0/.test(css);
     })());
     ok('인서트 영상 파일 배치·용량(5MB 이하)', fs.existsSync(path.join(ROOT, 'assets/gumiho-story.mp4')) &&
       fs.statSync(path.join(ROOT, 'assets/gumiho-story.mp4')).size < 5 * 1024 * 1024);
@@ -923,8 +887,10 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
       sd.getElementById('shrineEnter').textContent);
     ok('영상 화면에 내 사주 보기·사운드 버튼이 그대로 표시', !sd.getElementById('shrineEnter').hidden &&
       !sd.getElementById('shrineSound').hidden && !sd.querySelector('.shrine-stage').hidden);
-    ok('2컷 선택지(주변을 둘러보기) 완전 삭제', !sd.getElementById('shrineChoice') &&
-      !sd.querySelector('#shrineIntro .sc-btn') && sd.querySelectorAll('.shrine-skip').length === 0);
+    ok('2컷 선택지 없음 · 인트로 건너뛰기 버튼 하나', !sd.getElementById('shrineChoice') &&
+      !sd.querySelector('#shrineIntro .sc-btn') && sd.querySelectorAll('.shrine-skip').length === 1 &&
+      sd.getElementById('shrineSkip').textContent.trim() === '건너뛰기');
+    ok('영상 재생이 시작(playing)되면 포스터 위로 올라간다', sd.getElementById('shrineArt').classList.contains('is-video-ready'));
     ok('진입 시 만세력 입력 폼은 숨겨져 있음', sd.getElementById('saju').hidden === true);
     ok('무음 자동재생 중 사운드 버튼 = 🔊 소리 켜기', sd.getElementById('shrineSound').textContent.indexOf('소리 켜기') >= 0 &&
       sd.getElementById('shrineSound').getAttribute('aria-pressed') === 'false', sd.getElementById('shrineSound').textContent);
@@ -1036,6 +1002,52 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     await wait(40);
     ok('사운드 OFF → 버튼으로 켜면 영상 소리 켜짐', mv.muted === false && mw.localStorage.getItem('gumiya_sound_v1') === 'on');
 
+    /* ---- 자동재생이 막힌 인앱 브라우저(인스타·저전력): 터치 없이도 포스터 인트로가 그대로 보인다 ---- */
+    const blockedDom = loadPage('index.html', '', null, (win) => {
+      // 첫 자동재생을 NotAllowedError 로 거절하는 환경을 흉내 낸다
+      win.HTMLMediaElement.prototype.play = function () {
+        (win.__mediaPlays = win.__mediaPlays || []).push(this.id || this.tagName);
+        if (this.id === 'shrineVideo' && !win.__allowVideo) {
+          return Promise.reject(Object.assign(new Error('play() failed because the user didn\'t interact'), { name: 'NotAllowedError' }));
+        }
+        return Promise.resolve();
+      };
+    });
+    await wait(350);
+    const bw = blockedDom.window, bd = bw.document, bv = bd.getElementById('shrineVideo');
+    ok('자동재생 차단 시에도 인트로 오버레이·포스터 표시', bd.getElementById('shrineIntro').hidden === false &&
+      !!bd.getElementById('shrinePoster') && bd.getElementById('shrinePoster').getAttribute('src').indexOf('assets/') === 0);
+    ok('자동재생 차단 시 영상은 올라오지 않고 포스터 유지', !bd.getElementById('shrineArt').classList.contains('is-video-ready') && bv.muted === true);
+    ok('자동재생 차단 시에도 문구·CTA 즉시 보임(애니메이션 대기 없음)', bd.getElementById('shrineEnter').textContent.trim() === '내 사주 보기' &&
+      bd.querySelector('.shrine-line').textContent.indexOf('궁금해') >= 0);
+    bw.__allowVideo = true;
+    bd.body.dispatchEvent(new bw.MouseEvent('pointerdown', { bubbles: true }));
+    await wait(60);
+    ok('첫 터치 → 막혀 있던 영상 재생 재시도 + 소리 켜짐', bv.muted === false &&
+      (bw.__mediaPlays || []).filter((x) => x === 'shrineVideo').length >= 2 &&
+      bd.getElementById('shrineArt').classList.contains('is-video-ready') &&
+      bd.getElementById('shrineSound').getAttribute('aria-pressed') === 'true');
+    blockedDom.window.close();
+
+    /* ---- 첫 로드 순간 document.hidden=true 여도 자동재생을 포기하지 않는다(인앱 브라우저 대응) ---- */
+    const hiddenDom = loadPage('index.html', '', null, (win) => {
+      Object.defineProperty(win.document, 'hidden', { configurable: true, get: () => true });
+    });
+    await wait(350);
+    ok('document.hidden=true 첫 로드에도 영상 자동재생 시도', (hiddenDom.window.__mediaPlays || []).filter((x) => x === 'shrineVideo').length === 1 &&
+      hiddenDom.window.document.getElementById('shrineIntro').hidden === false);
+    hiddenDom.window.close();
+
+    /* ---- 인트로 건너뛰기 → 홈 화면 ---- */
+    const skipDom = loadPage('index.html');
+    await wait(250);
+    const kw = skipDom.window, kd = kw.document;
+    kd.getElementById('shrineSkip').dispatchEvent(new kw.MouseEvent('click', { bubbles: true }));
+    await wait(60);
+    ok('건너뛰기 → 인트로 닫고 홈', kd.getElementById('shrineIntro').hidden === true &&
+      kd.getElementById('view-home').classList.contains('active'));
+    skipDom.window.close();
+
     sdom.window.close();
     sdom2.window.close();
     sdom3.window.close();
@@ -1054,15 +1066,21 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     const badge = dd.getElementById('birthCheckBadge');
     ok('결과 최상단 입력 확인 배지', !!badge && dd.getElementById('resultRoot').firstElementChild === badge);
     const bt = dd.getElementById('birthCheckText') ? dd.getElementById('birthCheckText').textContent : '';
-    ok('배지에 이름·생년월일·양력·시간·성별·출생지', bt.indexOf('이름 미입력') >= 0 && bt.indexOf('1993.10.22') >= 0 && bt.indexOf('양력') >= 0 &&
-      bt.indexOf('08:00') >= 0 && bt.indexOf('여') >= 0 && bt.indexOf('서울') >= 0, bt);
+    ok('배지에 생년월일·양력·시간·성별·출생지(나라)', bt.indexOf('1993.10.22') >= 0 && bt.indexOf('양력') >= 0 &&
+      bt.indexOf('08:00') >= 0 && bt.indexOf('여') >= 0 && bt.indexOf('대한민국') >= 0, bt);
+    ok('배지에 이름(닉네임) 없음', bt.indexOf('이름') < 0 && bt.indexOf('미입력') < 0, bt);
     ok('배지 정보 수정 버튼', !!dd.getElementById('editBirthBtn') && dd.getElementById('editBirthBtn').textContent.indexOf('정보 수정') >= 0);
-    ok('배지에 MBTI·출생지 누락 없음', bt.indexOf('undefined') < 0 && bt.indexOf('NaN') < 0, bt);
+    ok('배지에 undefined·NaN 없음', bt.indexOf('undefined') < 0 && bt.indexOf('NaN') < 0, bt);
 
-    dd.getElementById('userName').value = '유진';
-    dd.getElementById('userName').dispatchEvent(new w.Event('input', { bubbles: true }));
+    // 출생지(나라)를 바꾸면 그 자리에서 배지·풀이가 갱신된다
+    dd.getElementById('birthCity').value = 'jp';
+    dd.getElementById('birthCity').dispatchEvent(new w.Event('change', { bubbles: true }));
     await wait(450);
-    ok('배지에 이름 반영', dd.getElementById('birthCheckText').textContent.indexOf('유진') >= 0, dd.getElementById('birthCheckText').textContent);
+    ok('배지에 출생지 변경 반영(일본)', dd.getElementById('birthCheckText').textContent.indexOf('일본') >= 0 &&
+      w.__yw.state.saju.flags.longitudeMin === 19, dd.getElementById('birthCheckText').textContent);
+    dd.getElementById('birthCity').value = 'kr';
+    dd.getElementById('birthCity').dispatchEvent(new w.Event('change', { bubbles: true }));
+    await wait(350);
     dd.getElementById('editBirthBtn').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
     await wait(100);
     ok('정보 수정 → 입력 화면 이동', dd.getElementById('view-home').classList.contains('active') && !dd.getElementById('view-result').classList.contains('active'));
@@ -1077,7 +1095,7 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     await wait(120);
     const ov = dd.getElementById('payOverlay');
     ok('결제 모달 상단 입력 확인 배지', !!dd.getElementById('payBirth') && !dd.getElementById('payBirth').hidden &&
-      dd.getElementById('payBirthText').textContent.indexOf('1993.10.22') >= 0 && dd.getElementById('payBirthText').textContent.indexOf('유진') >= 0 && !!dd.getElementById('payEditBtn'));
+      dd.getElementById('payBirthText').textContent.indexOf('1993.10.22') >= 0 && dd.getElementById('payBirthText').textContent.indexOf('대한민국') >= 0 && !!dd.getElementById('payEditBtn'));
     ok('결제 모달 리포트 구성 안내', ov.textContent.indexOf('5개 장 상세 풀이') >= 0 && ov.textContent.indexOf('AI 1:1 심층 질문') >= 0 &&
       ov.textContent.indexOf('구매 복원 코드 즉시 발급') >= 0, ov.textContent.slice(0, 180));
     ok('결제 모달 환불·문의 링크(terms.html#refund)', ov.innerHTML.indexOf('terms.html#refund') >= 0);
@@ -1181,7 +1199,7 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     const domC = loadPage('index.html', '?d=1993-10-22&t=08:00&g=%EC%97%AC&id=reunion', { gumiya_shrine_v1: '1' });
     await wait(900);
     const w = domC.window, dd = w.document;
-    ok('결과 카드 이미지 저장 버튼', !!dd.getElementById('saveImageBtn') && dd.getElementById('saveImageBtn').textContent.indexOf('결과 카드 이미지 저장') >= 0);
+    ok('결과 카드 이미지 저장 버튼(공유 박스)', !!dd.getElementById('sbSaveBtn') && dd.getElementById('sbSaveBtn').textContent.indexOf('저장') >= 0);
     const calls = [];
     const fakeCtx = {
       measureText: (t) => ({ width: String(t).length * 20 }),
@@ -1208,7 +1226,7 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     const allText = calls.join('\n');
     ok('결과 카드에 일주·오행·MBTI·한 줄·워터마크', allText.indexOf('병자') >= 0 && allText.indexOf('오행') >= 0 && allText.indexOf('MBTI') >= 0 &&
       allText.indexOf('gumiya-web.pages.dev') >= 0 && calls.some((t) => t.length > 6 && data.oneLine.indexOf(t.replace(/…$/, '')) === 0), allText.slice(0, 200));
-    dd.getElementById('saveImageBtn').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+    dd.getElementById('sbSaveBtn').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
     await wait(80);
     ok('결과 카드 저장 → gumiya-result.png 다운로드', dataUrlCalled && clicked.some((c) => c.download === 'gumiya-result.png' && c.href.indexOf('data:image/png') === 0), JSON.stringify(clicked));
 
@@ -1535,7 +1553,7 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     wo.HTMLCanvasElement.prototype.toBlob = function (cb) { cb(null); };
     wo.HTMLCanvasElement.prototype.toDataURL = function () { return 'data:image/png;base64,AAAA'; };
     wo.HTMLAnchorElement.prototype.click = function () {};
-    duo.getElementById('saveImageBtn').dispatchEvent(new wo.MouseEvent('click', { bubbles: true }));
+    duo.getElementById('sbSaveBtn').dispatchEvent(new wo.MouseEvent('click', { bubbles: true }));
     await wait(200);
     ok('GA4 share_action(image)', ev('share_action').some((p) => p.method === 'image'), JSON.stringify(ev('share_action')));
 
@@ -1749,8 +1767,13 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     const wt = domT.window, dt = wt.document;
     ok('?theme= 진입: 신당 인서트 건너뜀', dt.getElementById('shrineIntro').hidden === true);
     ok('?theme= 진입: 입력 폼 바로 표시', dt.getElementById('saju').hidden === false);
-    ok('?theme= 진입: 선택한 테마 안내', dt.getElementById('themePick').hidden === false &&
-      dt.getElementById('themePick').textContent.indexOf('속궁합') >= 0, dt.getElementById('themePick').textContent);
+    ok('?theme= 진입: 테마 맞춤 진입 화면 표시', dt.body.classList.contains('theme-mode') &&
+      dt.getElementById('themeEntry').hidden === false &&
+      dt.getElementById('themeEntry').textContent.indexOf('속궁합') >= 0 &&
+      dt.getElementById('themeEntry').textContent.indexOf('온도') >= 0,
+      dt.getElementById('themeEntry').textContent.replace(/\s+/g, ' ').slice(0, 80));
+    ok('?theme= 진입: 맞춤 버튼·제목', dt.getElementById('calcBtn').textContent === '속궁합 보기 · 무료' &&
+      dt.getElementById('calcTitle').textContent.indexOf('속궁합') >= 0, dt.getElementById('calcBtn').textContent);
     ok('?theme= 진입: 해당 테마 카드 강조', !!dt.querySelector('#sectionsContainer [data-theme="skinship"].theme-picked') &&
       dt.querySelectorAll('.theme-picked').length > 1, String(dt.querySelectorAll('.theme-picked').length));
     ok('?theme= 진입: 파트너 입력칸 노출', dt.getElementById('partnerRow').hidden === false);
@@ -1765,6 +1788,8 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     ok('?theme= 진입: 제출 시 선택한 테마로 계산', !!wt.__yw.state.theme && wt.__yw.state.theme.id === 'skinship',
       wt.__yw.state.theme && wt.__yw.state.theme.id);
     ok('?theme= 진입: 결과 화면 전환', dt.getElementById('view-result').classList.contains('active'));
+    ok('?theme= 결과: 속궁합 하나만 집중', !!dt.querySelector('.theme-result[data-theme-result="skinship"]') &&
+      !dt.getElementById('sec-allin') && !dt.getElementById('sec-compat') && !dt.getElementById('sec-month'));
     domT.window.close();
 
     // (3) 무료 테마 today · 별칭(love→skinship) · 알 수 없는 값은 안전하게 무시

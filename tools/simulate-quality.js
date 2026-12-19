@@ -2,8 +2,8 @@
  * 대규모 품질 시뮬레이션 — 전 테마 · 전 기능 · 문장·조사·중복 전수 검사
  * ---------------------------------------------------------------------------
  *  · 120명의 가상 사용자(1940~2015년, 양력/음력/윤달, 시간 모름, 남/여, 국내/보정 없음)
- *  · 20개 테마 전부 + 5대 요소 올인원 + 크로스 + 연간/월간 + 추천 12종 + 궁합 7종
- *  · 16개 MBTI 입력 전부, 4개 혈액형 전부, 타로 22장 전부를 실제로 생성
+ *  · 20개 테마 전부 + 크로스 + 연간/월간 + 추천 12종 + 궁합 7종 (단일 집중 테마별 진입)
+ *  · 16개 MBTI 입력 전부를 실제로 생성
  *  · 검사 항목
  *     ① 사람마다 문장이 실제로 다른가 (중복 문단 비율, 쌍별 유사도)
  *     ② 문자열 오류 (undefined·NaN·null·[object Object]·깨진 괄호/문장부호)
@@ -281,9 +281,7 @@ function main() {
     const tokens = tokensFor(saju);
     const partnerRow = rows.length ? rows[(rows.length * 7 + 3) % rows.length] : null;
     const sit = {
-      name: u.name, relation: ['솔로', '연애중', '기혼', '돌싱'][u.id % 4],
-      job: ['직장인', '프리랜서·전문직', '사업', '취준생', '학생', '무직·수험생'][u.id % 6],
-      concern: ['이번 달에 이직을 해야 할지 고민이에요', '그 사람에게 다시 연락해도 될까요', '큰 지출을 지금 해도 될까요'][u.id % 3]
+      relation: ['솔로', '연애중', '기혼', '돌싱'][u.id % 4]
     };
 
     C.themes.forEach((theme) => {
@@ -343,15 +341,15 @@ function main() {
       errors.push('U' + u.id + ' MBTI 실패: ' + e.message);
     }
 
-    /* ---- 현재 상황 반영 ---- */
+    /* ---- 연애 상태(선택) 반영 — 이름·직업·고민은 받지 않는다 ---- */
     try {
       const theme = C.themes.find((t) => t.id === 'reunion');
-      const concern = '이번 달에 이직을 해야 할지 고민이에요';
-      const sit2 = { name: '테스트', relation: '솔로', job: '직장인', concern };
+      const sit2 = { name: '테스트', relation: '솔로', job: '직장인', concern: '이직 고민' };
       const withSit = C.buildReading(saju, theme, { currentYear: 2026, situation: sit2 });
       const flatSit = withSit.chapters.map((c) => c.body.map((p) => String((p && p.voice) ? p.voice : p)).join(' ')).join(' ');
       sitReport.tested++;
-      if (flatSit.indexOf(concern) < 0 || flatSit.indexOf('테스트님') < 0) sitReport.miss++;
+      if (flatSit.indexOf('지금은 혼자라고 하셨죠') < 0) sitReport.miss++;
+      if (flatSit.indexOf('테스트님') >= 0 || flatSit.indexOf('직장인') >= 0 || flatSit.indexOf('이직 고민') >= 0) sitReport.miss++;
       const noSit = C.buildReading(saju, theme, { currentYear: 2026 });
       const flatNo = noSit.chapters.map((c) => c.body.map((p) => String((p && p.voice) ? p.voice : p)).join(' ')).join(' ');
       if (flatNo.indexOf('하셨죠') >= 0 || flatNo.indexOf('테스트님') >= 0) sitReport.noSitLeak++;
@@ -438,10 +436,9 @@ function main() {
   /* ---------- ⑧ 리포트 구성요소 ---------- */
   const rep = {
     titles: new Set(), rel: {}, crossBad: 0, lifeBad: 0, monthBad: 0, luckyBad: 0,
-    allinBad: 0, zodiacBad: 0, tarotBad: 0, compatBad: 0, compatScores: [], tagBad: 0,
+    compatBad: 0, compatScores: [], tagBad: 0,
     annualBad: 0, todayBad: 0, monthFortuneBad: 0, mbtiChangeBad: 0
   };
-  const bloodSeen = {}, tarotSeen = {};
   rows.forEach((row, i) => {
     const saju = row.saju;
     const code = row.u.mbti;
@@ -484,18 +481,6 @@ function main() {
       if (an.areaList.length !== 5 || an.goodMonths.length !== 3 || an.careMonths.length !== 2) rep.annualBad++;
       walkStrings(an, 'U' + row.u.id + '/annual', (s, w) => auditText(s, w, tokens));
 
-      const ai = C.allInOne(saju, { mbti: code, blood: row.u.blood, tarotNo: i % 22 });
-      bloodSeen[row.u.blood] = 1; tarotSeen[i % 22] = 1;
-      if (ai.badges.length !== 5 || !ai.synergyText || ai.lines.length < 5) rep.allinBad++;
-      if (ai.zodiac.ko !== M.zodiacOf(saju.input.year, saju.input.month, saju.input.day).ko) rep.zodiacBad++;
-      if (!(ai.score >= 40 && ai.score <= 94)) rep.allinBad++;
-      if (!ai.blood || ai.blood.key !== row.u.blood) rep.allinBad++;
-      if (!ai.tarot || ai.tarot.no !== i % 22) rep.tarotBad++;
-      walkStrings(ai, 'U' + row.u.id + '/allin', (s, w) => auditText(s, w, tokens));
-
-      const card = C.tarotDraw(saju, new Date(2026, 11, 16));
-      if (!(card.no >= 0 && card.no <= 21) || !card.ko) rep.tarotBad++;
-
       const tf = C.todayFortune(saju);
       if (!tf || !tf.headline || !tf.advice || tf.score < 0 || tf.score > 100) rep.todayBad++;
       walkStrings(tf, 'U' + row.u.id + '/todayFortune', (s, w) => auditText(s, w, tokens));
@@ -514,20 +499,6 @@ function main() {
       errors.push('U' + row.u.id + ' 리포트 실패: ' + e.message);
     }
   });
-
-  /* 모든 혈액형·타로 22장을 실제로 한 번씩은 통과시킨다 */
-  if (rows.length) {
-    BLOOD.forEach((b) => {
-      const ai = C.allInOne(rows[0].saju, { mbti: rows[0].u.mbti, blood: b, tarotNo: 0 });
-      if (!ai || !ai.blood || ai.blood.key !== b) rep.allinBad++;
-      bloodSeen[b] = 1;
-    });
-    for (let n = 0; n < 22; n++) {
-      const ai = C.allInOne(rows[0].saju, { mbti: rows[0].u.mbti, blood: 'A', tarotNo: n });
-      if (!ai || !ai.tarot || ai.tarot.no !== n) rep.tarotBad++;
-      tarotSeen[n] = 1;
-    }
-  }
 
   /* ---------- ⑥ MBTI 16×16 전수 궁합 ---------- */
   const pairMatrix = { tested: 0, bad: 0, dupWhy: 0, tfBad: 0 };
@@ -570,7 +541,7 @@ function main() {
   console.log('=== 시뮬레이션 요약 ===');
   console.log('가상 사용자 ' + users.length + '명(1940~2015년, 남/여, 양력·음력·윤달, 시간 모름, 서울·부산·제주·보정없음) · 풀이 ' + readings + '건 · 미리보기 ' + previews + '건');
   console.log('후속 질문 ' + followupAnswers + '건 · 자유 질문 ' + customAnswers + '건 · 문단 ' + paragraphCount + '개 · 문장 ' + sentenceCount + '개');
-  console.log('사용자 MBTI 16종 전부 · 혈액형 ' + Object.keys(bloodSeen).length + '종 · 타로 ' + Object.keys(tarotSeen).length + '장');
+  console.log('사용자 MBTI 16종 전부 · 별자리·혈액형·타로 입력 없음(서비스에서 제거)');
   console.log('계산/생성 오류: ' + errors.length);
   errors.slice(0, 6).forEach((e) => console.log('  ! ' + e));
 
@@ -636,10 +607,9 @@ function main() {
 
   const relNames = Object.keys(rep.rel);
   const cAvg = rep.compatScores.length ? rep.compatScores.reduce((a, b) => a + b, 0) / rep.compatScores.length : 0;
-  console.log('\n=== ⑨ 크로스 · 올인원 · 월운 · 추천 · 궁합 ===');
+  console.log('\n=== ⑨ 크로스 · 월운 · 추천 · 궁합 ===');
   console.log('크로스 시그니처 제목 ' + rep.titles.size + '종 · 관계형 ' + relNames.length + '종 (' +
     relNames.map((k) => k + ' ' + rep.rel[k]).join(', ') + ') · MBTI 변경 반영 오류 ' + rep.mbtiChangeBad + '건');
-  console.log('올인원 시너지 · 별자리 · 혈액형 · 타로 계산 문제 ' + (rep.allinBad + rep.zodiacBad + rep.tarotBad) + '건');
   console.log('월운 12달 · 행운일 계산 문제 ' + (rep.monthBad + rep.luckyBad) + '건 · 월별 운세 문제 ' + rep.monthFortuneBad + '건');
   console.log('연간 운세 문제 ' + rep.annualBad + '건 · 오늘의 기운 문제 ' + rep.todayBad + '건');
   console.log('추천 카드 · 근거 태그 문제 ' + (rep.lifeBad + rep.tagBad) + '건');
@@ -692,15 +662,10 @@ function main() {
   if (rep.tagBad) FAILS.push('추천 근거 태그 문제 ' + rep.tagBad + '건');
   if (rep.monthBad) FAILS.push('월운 계산 문제 ' + rep.monthBad + '건');
   if (rep.luckyBad) FAILS.push('행운일 날짜 오류 ' + rep.luckyBad + '건');
-  if (rep.allinBad) FAILS.push('올인원 계산 문제 ' + rep.allinBad + '건');
-  if (rep.zodiacBad) FAILS.push('별자리 계산 불일치 ' + rep.zodiacBad + '건');
-  if (rep.tarotBad) FAILS.push('타로 추첨 오류 ' + rep.tarotBad + '건');
   if (rep.annualBad) FAILS.push('연간 운세 문제 ' + rep.annualBad + '건');
   if (rep.todayBad) FAILS.push('오늘의 기운 문제 ' + rep.todayBad + '건');
   if (rep.monthFortuneBad) FAILS.push('월별 운세 문제 ' + rep.monthFortuneBad + '건');
   if (rep.compatBad) FAILS.push('궁합 계산 문제 ' + rep.compatBad + '건');
-  if (Object.keys(bloodSeen).length < 4) FAILS.push('혈액형 ' + Object.keys(bloodSeen).length + '종만 검사');
-  if (Object.keys(tarotSeen).length < 22) FAILS.push('타로 ' + Object.keys(tarotSeen).length + '장만 검사');
   if (sitReport.miss) FAILS.push('현재 상황 반영 실패 ' + sitReport.miss + '건');
   if (sitReport.noSitLeak) FAILS.push('상황 문장 누출 ' + sitReport.noSitLeak + '건');
 
