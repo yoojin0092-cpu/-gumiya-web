@@ -358,8 +358,19 @@
     var mb = null;
     try { mb = C.mbtiReading(s, ($('myMbti') || {}).value || ''); } catch (e) { mb = null; }
     var sit = C.normalizeSituation(state.situation || readSituation());
+    var nowD = new Date();
+    var ageMan = nowD.getFullYear() - s.input.year - ((nowD.getMonth() + 1 < s.input.month || (nowD.getMonth() + 1 === s.input.month && nowD.getDate() < s.input.day)) ? 1 : 0);
+    var keyPoints = [];
+    try {
+      var sm30 = (state.reading && state.reading.theme && state.theme && state.reading.theme.id === state.theme.id) ? state.reading.summary : null;
+      if (sm30 && sm30.thirty) keyPoints = sm30.thirty.map(function (it) {
+        return it.label + ': ' + (it.times ? it.times.map(function (t) { return t.when + '(' + t.age + ') ' + t.text; }).join(' / ') : it.text);
+      });
+    } catch (e) { keyPoints = []; }
     return {
       gender: s.input.gender,
+      ageMan: ageMan,
+      keyPoints: keyPoints,
       situation: {
         relation: sit.relation || null
       },
@@ -1173,25 +1184,38 @@
     }).join('') + '</div>';
   }
 
-  /** 오행 밸런스 게이지 (포스텔러·사주픽 스타일) */
+  /** 오행 기운 분포 — 결과 첫 화면에 바로 보이도록 상단에 둔다. 0%인 기운은 '없음'으로 표시 */
   function balanceBlock(s) {
     var bal = C.ohaengBalance(s.elements);
     var segs = s.elements.byElem.map(function (e) {
       return '<span class="balance-seg ' + e.cls + '" style="width:' + Math.max(e.percent, 0) + '%" ' +
         'title="' + esc(e.ko + ' ' + e.percent + '%') + '"></span>';
     }).join('');
+    var bars = s.elements.byElem.map(function (e) {
+      var none = !e.count || e.percent === 0;
+      return '<div class="elem-bar' + (none ? ' is-empty' : '') + '" data-elem="' + e.ko + '" data-percent="' + e.percent + '">' +
+        '<span class="eb-name">' + e.ko + '</span>' +
+        '<span class="eb-track"><span class="eb-fill ' + e.cls + '" style="width:' + Math.max(0, e.percent) + '%"></span></span>' +
+        '<span class="eb-val">' + (none ? '<b class="eb-none">없음</b>' : e.count + '개 · ' + e.percent + '%') + '</span></div>';
+    }).join('');
+    var empty = s.elements.missing || [];
+    var lacks = empty.map(function (ko) {
+      var desc = (C.elemLackDesc && C.elemLackDesc[ko]) || '';
+      return '<p class="bal-lack"><b>' + esc(ko) + ' 없음</b> — ' + esc(desc) + '</p>';
+    }).join('');
     var notes = [];
-    notes.push('가장 강한 ' + bal.strongest);
-    notes.push(bal.missing.length ? '없는 오행 ' + bal.missing.join('·') : '가장 얇은 ' + bal.weakest);
+    notes.push('가장 강한 ' + esc(bal.strongest));
+    notes.push(bal.missing.length ? '없는 기운 ' + esc(bal.missing.join('·')) : '가장 얇은 ' + esc(bal.weakest));
     return '<div class="balance-card" id="ohaengBalance" data-score="' + bal.score + '">' +
       '<div class="balance-head">' +
-      '<h3 class="balance-title">오행 밸런스</h3>' +
+      '<h3 class="balance-title">오행 기운 분포</h3>' +
       '<span class="balance-score"><b>' + bal.score + '</b> 균형 · ' + esc(bal.label) + '</span>' +
       '</div>' +
       '<div class="balance-stack" role="img" aria-label="오행 비율 ' + esc(s.elements.byElem.map(function (e) { return e.ko + ' ' + e.percent + '%'; }).join(', ')) + '">' + segs + '</div>' +
-      elemBars(s.elements) +
-      '<p class="balance-note">' + esc(notes.join(' · ')) + '</p>' +
-      '<p class="hint">표면 여덟 글자의 비율입니다. 100에 가까울수록 다섯 기운이 고르게 잡혀 있습니다.</p>' +
+      bars +
+      lacks +
+      '<p class="balance-note">' + notes.join(' · ') + '</p>' +
+      '<p class="hint">여덟 글자(시간 모름은 여섯 글자)에 들어 있는 기운의 비율입니다. 100에 가까울수록 다섯 기운이 고르게 잡혀 있습니다.</p>' +
       '</div>';
   }
 
@@ -1484,19 +1508,26 @@
 
   /* ---------------- 유료/무료 구분 ---------------- */
   function chapterArticle(ch) {
+    var basis = (ch.grounds && ch.grounds.length)
+      ? '<div class="basis-row">' + ch.grounds.slice(0, 4).map(function (g) {
+        return '<span class="basis-chip">근거 · ' + esc(g) + '</span>';
+      }).join('') + '</div>'
+      : '';
+    var concl = ch.conclusion
+      ? '<div class="chapter-conclusion"><span class="cc-tag">핵심 결론</span><p>' + esc(ch.conclusion) + '</p></div>'
+      : '';
     var paras = ch.body.map(function (p) {
       var isVoice = p && typeof p === 'object' && p.voice;
       return '<p class="' + (isVoice ? 'voice' : '') + '">' + esc(isVoice ? p.voice : p) + '</p>';
     }).join('');
-    var basis = (ch.grounds && ch.grounds.length)
-      ? '<div class="basis-row">' + ch.grounds.slice(0, 3).map(function (g) {
-        return '<span class="basis-chip">근거 · ' + esc(g) + '</span>';
-      }).join('') + '</div>'
+    var plain = '<div class="chapter-plain"><h3 class="cp-label">쉬운 풀이</h3>' + paras + '</div>';
+    var act = ch.action
+      ? '<div class="chapter-action"><span class="ca-tag">실천 한 줄</span><p>' + esc(ch.action) + '</p></div>'
       : '';
     var ad = (ch.no === 2) ? '<div class="ad-slot" data-ad-slot="in-article">광고 영역 · Google AdSense</div>' : '';
     return ad + '<article class="chapter" data-chapter="' + ch.no + '"><div class="chapter-head">' +
       '<span class="chapter-no">' + ch.no + '장</span>' +
-      '<h2 class="chapter-title">' + esc(ch.title) + '</h2></div>' + basis + paras + '</article>';
+      '<h2 class="chapter-title">' + esc(ch.title) + '</h2></div>' + concl + plain + act + basis + '</article>';
   }
 
   /** 잠긴 1장 — 도입부 티저만 보여 주고 나머지 본문은 HTML에 담지 않는다 */
@@ -2121,6 +2152,38 @@
       '</section>';
   }
 
+  /* ---------------- 결과 상단: 일간 한 줄 · ⚡ 30초 요약 ---------------- */
+  function dayMasterLine(r) {
+    var dm = r && r.summary && r.summary.dayMaster;
+    if (!dm) return '';
+    return '<p class="day-master" id="dayMasterLine"><span class="dm-kicker">나를 나타내는 기운</span>' +
+      '<b class="dm-name">' + esc(dm.text) + '</b></p>';
+  }
+
+  /** ⚡ 30초 요약 — 4항목(지금의 나 · 핵심 흐름 · 중요한 시기 2개 · 이번 달 챙길 것) */
+  function thirtyCard(r) {
+    var sm = r && r.summary;
+    if (!sm || !sm.thirty || !sm.thirty.length) return '';
+    var items = sm.thirty.map(function (it) {
+      var body;
+      if (it.no === 3 && it.times && it.times.length) {
+        body = '<ul class="ts-times">' + it.times.map(function (t) {
+          return '<li><span class="ts-when"><b>' + esc(t.when) + '</b><em>' + esc(t.age) + '</em></span>' +
+            '<span class="ts-desc">' + esc(t.text) + '</span></li>';
+        }).join('') + '</ul>';
+      } else {
+        body = '<p class="ts-text">' + esc(it.text) + '</p>';
+      }
+      return '<li class="ts-item" data-summary="' + it.no + '"><span class="ts-mark" aria-hidden="true">' + esc(it.mark) + '</span>' +
+        '<div class="ts-main"><p class="ts-label">' + esc(it.label) + '</p>' + body + '</div></li>';
+    }).join('');
+    return '<section class="thirty-card" id="thirtySummary" aria-labelledby="thirtyTitle">' +
+      '<div class="thirty-head"><span class="thirty-bolt" aria-hidden="true">⚡</span>' +
+      '<h3 class="thirty-title" id="thirtyTitle">30초 요약</h3>' +
+      '<span class="thirty-note">여기까지만 읽어도 지금 챙길 것은 다 보입니다</span></div>' +
+      '<ol class="ts-list">' + items + '</ol></section>';
+  }
+
   function renderResult() {
     var host = $('resultRoot');
     if (!host || !state.reading) return;
@@ -2171,7 +2234,6 @@
       '<div class="fact"><dt>용신 · 희신</dt><dd>' + esc(s.yongsin.yongsin) + '(' + esc(s.yongsin.role) + ') · ' + esc(s.yongsin.heesin) + '</dd></div>' +
       '</dl>' +
       '</div>' +
-      balanceBlock(s) +
       '<h2 class="sec-title" style="font-size:15px;margin:22px 0 8px;">정밀 원국 분석</h2>' +
       preciseTable(s) +
       '<h2 class="sec-title" style="font-size:15px;margin:22px 0 8px;">대운 흐름</h2>' +
@@ -2196,6 +2258,9 @@
       '</p>' + statusBadge + '</div></div>' +
 
       compatScoreCard(t) +
+      dayMasterLine(r) +
+      thirtyCard(r) +
+      balanceBlock(s) +
       '<div class="one-line">' + esc(r.summary.oneLine) + '</div>' +
       (kw ? '<div class="kw-row" style="margin:10px 0 4px;">' + kw + '</div>' : '') +
       partnerLine +

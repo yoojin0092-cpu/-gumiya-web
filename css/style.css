@@ -2495,3 +2495,80 @@ body.pay-open { overflow: hidden; }
 .compat-score .cs-summary { margin: 0; font-size: 11.5px; line-height: 1.55; color: #cfcfda; word-break: keep-all; }
 .compat-score .cs-meter { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, 0.06); }
 .compat-score .cs-meter i { display: block; height: 100%; border-radius: 0 99px 99px 0; background: linear-gradient(90deg, var(--gold), var(--pink)); }
+
+/* ---------- 결과 상단: 일간 한 줄 · ⚡ 30초 요약 · 오행 기운 분포 ---------- */
+.day-master {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
+  margin: 0 0 0; padding: 10px 14px; border-radius: 14px;
+  border: 1px solid var(--border); background: rgba(255, 255, 255, .03);
+}
+.day-master .dm-kicker { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; color: var(--muted); }
+.day-master .dm-name { font-size: 14.5px; font-weight: 900; color: var(--gold); letter-spacing: -.01em; }
+
+.thirty-card {
+  margin: 12px 0 0; padding: 16px 16px 14px; border-radius: var(--radius-lg);
+  background:
+    radial-gradient(120% 120% at 0% 0%, rgba(255, 46, 99, .16), transparent 55%),
+    var(--surface);
+  border: 1px solid var(--pink-line);
+}
+.thirty-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 12px; }
+.thirty-bolt { font-size: 16px; line-height: 1; }
+.thirty-title { margin: 0; font-size: 16px; font-weight: 900; letter-spacing: -.02em; color: #fff; }
+.thirty-note { font-size: 10.5px; color: var(--muted); }
+.thirty-card .ts-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.thirty-card .ts-item { display: flex; gap: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.thirty-card .ts-item:first-child { border-top: 0; padding-top: 0; }
+.thirty-card .ts-mark {
+  flex: 0 0 auto; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--gold-soft); color: var(--gold); font-size: 12px; font-weight: 800; margin-top: 1px;
+}
+.thirty-card .ts-main { flex: 1 1 auto; min-width: 0; }
+.thirty-card .ts-label { margin: 0 0 2px; font-size: 11px; font-weight: 800; letter-spacing: .04em; color: var(--gold); }
+.thirty-card .ts-text { margin: 0; font-size: 13px; line-height: 1.65; color: #ececf2; word-break: keep-all; }
+.thirty-card .ts-times { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.thirty-card .ts-times li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.thirty-card .ts-when { flex: 0 0 auto; }
+.thirty-card .ts-when b { font-size: 13px; font-weight: 800; color: #fff; }
+.thirty-card .ts-when em { margin-left: 5px; font-style: normal; font-size: 11px; font-weight: 800; color: var(--pink); }
+.thirty-card .ts-desc { font-size: 12px; line-height: 1.55; color: #cfcfda; }
+
+.elem-bar.is-empty .eb-track { opacity: .45; }
+.elem-bar.is-empty .eb-val { color: var(--muted); }
+.eb-val .eb-none { font-weight: 800; color: var(--muted); }
+.bal-lack {
+  margin: 8px 0 0; padding: 9px 12px; border-radius: 10px;
+  background: rgba(229, 184, 105, .08); border: 1px dashed rgba(229, 184, 105, .32);
+  font-size: 11.5px; line-height: 1.6; color: #e9e2d2; word-break: keep-all;
+}
+.bal-lack b { color: var(--gold); }
+
+/* ---------- 장(1~5장): 핵심 결론 → 쉬운 풀이 → 실천 한 줄 ---------- */
+.chapter-conclusion {
+  margin: 0 0 12px; padding: 12px 14px; border-radius: 14px;
+  border: 1px solid rgba(229, 184, 105, .3);
+  background: linear-gradient(180deg, rgba(229, 184, 105, .12), rgba(229, 184, 105, .03));
+}
+.chapter-conclusion .cc-tag {
+  display: inline-block; margin-bottom: 3px; font-size: 10.5px; font-weight: 900; letter-spacing: .08em; color: var(--gold);
+}
+.chapter-conclusion p {
+  margin: 0; font-size: 14px; font-weight: 800; line-height: 1.62; color: #fff; word-break: keep-all;
+}
+.chapter-plain { margin: 0 0 12px; }
+.chapter-plain .cp-label {
+  margin: 0 0 6px; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; color: var(--muted);
+}
+.chapter-plain p { font-size: 13.5px; line-height: 1.75; margin: 0 0 9px; color: #e8e8ee; }
+.chapter-plain p:last-child { margin-bottom: 0; }
+.chapter-plain p.voice { color: var(--gold); font-weight: 600; }
+.chapter-action {
+  display: flex; align-items: flex-start; gap: 10px; margin: 0 0 12px; padding: 11px 13px;
+  border-radius: 14px; border: 1px solid var(--pink-line); background: rgba(255, 46, 99, .09);
+}
+.chapter-action .ca-tag {
+  flex: 0 0 auto; margin-top: 1px; padding: 3px 8px; border-radius: 999px;
+  background: var(--pink); color: #fff; font-size: 10.5px; font-weight: 900; letter-spacing: .02em; white-space: nowrap;
+}
+.chapter-action p { margin: 0; font-size: 13px; font-weight: 700; line-height: 1.6; color: #fff; word-break: keep-all; }
+.chapter > .basis-row { margin: 0; }

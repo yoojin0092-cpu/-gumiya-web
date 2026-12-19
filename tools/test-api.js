@@ -72,7 +72,8 @@ const PAYLOAD = {
   question: '이번 달에 이사해도 될까요?',
   situation: { relation: '솔로', job: '직장인', concern: '이직을 해야 할지 고민이에요' },
   sajuSummary: {
-    gender: '여', age: 33,
+    gender: '여', age: 33, ageMan: 32,
+    keyPoints: ['지금의 나: 불 기운이 강하고 나무 기운이 비어 있습니다.', '중요한 시기 2개: 2027년 2월(만 33세) 압박을 힘으로 바꾸는 달 / 2027년 5월(만 33세) 관계가 움직이는 달'],
     pillars: { year: '계유', month: '임술', day: '병자', hour: '임진' },
     pillarsKo: '계유 · 임술 · 병자 · 임진',
     dayMaster: '병화(丙)', strength: '태약 13.1%',
@@ -155,6 +156,12 @@ function geminiOk(text) {
     ok('프롬프트에 MBTI 유형 설명', prompt.indexOf('유형 설명:') >= 0 && prompt.indexOf('목표·결단·추진') >= 0);
     ok('프롬프트에 찰떡/주의 근거', prompt.indexOf('INTP: 내 계획의 전제를') >= 0 && prompt.indexOf('ESFP: 나는 결론이 먼저') >= 0);
     ok('이름은 프롬프트에 없음', prompt.indexOf('유진') < 0);
+    ok('프롬프트에 만 나이·30초 요약 카드', prompt.indexOf('만 나이: 32세') >= 0 && prompt.indexOf('30초 요약 카드') >= 0 &&
+      prompt.indexOf('2027년 2월(만 33세)') >= 0 && prompt.indexOf('일간(나를 나타내는 기운)') >= 0);
+    ok('출력 지시가 [핵심 결론 → 쉬운 풀이 → 실천 한 줄]', prompt.indexOf('핵심 결론') >= 0 && prompt.indexOf('쉬운 풀이') >= 0 &&
+      prompt.indexOf('실천 한 줄') >= 0 && prompt.indexOf('만 나이와 양력 연·월') >= 0);
+    ok('시스템 프롬프트에 3단 구조·생활어·시기 규칙', sent.systemInstruction.parts[0].text.indexOf('[핵심 결론 1~2문장]') >= 0 &&
+      sent.systemInstruction.parts[0].text.indexOf('십성 이름') >= 0 && sent.systemInstruction.parts[0].text.indexOf('만 나이와 양력 연·월') >= 0);
   }
 
   /* ---------- 2-b. 맛보기(teaser) 모드 — 160자·3문장 절단 ---------- */
@@ -270,6 +277,7 @@ function geminiOk(text) {
     dirty.question = '유진 test@example.com 010-1234-5678 주민번호 900101-1234567 카드 4111-1111-1111-1111 https://secret.example/a 확인해줘';
     dirty.sajuSummary.city = '부산'; dirty.sajuSummary.calendar = '음력 입력'; dirty.sajuSummary.zodiac = { ko: '물병자리', el: '공기', ruler: '천왕성' };
     dirty.sajuSummary.blood = 'A'; dirty.sajuSummary.tarot = { no: 3, ko: '여황제', kw: '풍요' }; dirty.sajuSummary.age = 33;
+    delete dirty.sajuSummary.ageMan; delete dirty.sajuSummary.keyPoints;
     dirty.situation = { relation: '솔로', job: '직장인', concern: '이직을 해야 할지 고민이에요' };
     const res = mockRes();
     await vercel({ method: 'POST', body: dirty }, res);

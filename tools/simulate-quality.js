@@ -101,10 +101,12 @@ function computeUser(u) {
 function paragraphsOf(reading) {
   const out = [];
   reading.chapters.forEach((ch) => {
+    if (ch.conclusion) out.push(String(ch.conclusion).trim());
     ch.body.forEach((p) => {
       const t = (p && typeof p === 'object') ? p.voice : p;
       if (t) out.push(String(t).trim());
     });
+    if (ch.action) out.push(String(ch.action).trim());
   });
   return out;
 }

@@ -530,8 +530,8 @@ IPCHUN.forEach(function (row) {
   const noTime = C.buildReading(sajus[3], C.themes[0], { currentYear: 2026 });
   const flat = (r) => r.chapters.map((c) => c.body.map((p) => String((p && p.voice) ? p.voice : p).trim()).join(' ')).join(' ');
   ok('시간 모름이면 6글자 안내', /여섯 글자/.test(flat(noTime)), '');
-  ok('시간을 넣으면 시주 설명', /시주는 /.test(flat(withTime)), '');
-  ok('시간 모름이면 시주 민감도 안내', /시지|신강·신약/.test(flat(noTime)), '');
+  ok('시간을 넣으면 시주 설명', /시주|태어난 시각의 글자는/.test(flat(withTime)), '');
+  ok('시간 모름이면 시주 민감도 안내', /시주|시지|신강·신약/.test(flat(noTime)), '');
 
   // 조사 깨짐 방지: '이이', '가가', '(이)', '(가)', 이중 공백
   let styleBad = 0;

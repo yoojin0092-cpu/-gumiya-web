@@ -140,7 +140,7 @@
       question: '두 사람의 오행이 서로를 살리는지',
       third: '두 사람 사이',
       want: '맞다는 확언', fear: '맞지 않다는 판정', watch: '설명은 많은데 결론이 없는 관계',
-      ask: ['상대가 지친 날의 패턴을 세어보기', '나는 서운함을 표현하는 편인지 확인하기', '한 달만 대화 속도를 맞춰보기'] },
+      ask: ['상대가 지친 날의 패턴을 세어보기', '나는 서운함을 표현하는 스타일인지 확인하기', '한 달만 대화 속도를 맞춰보기'] },
 
     { id: 'crush', title: '설렘 · 짝사랑운', sub: '그 사람 마음에 내 자리는?', char: 'chorong', img: 'card-baby-girl', partner: true, price: '6,900원', focus: 'love',
       question: '내 마음이 상대에게 닿는지',
@@ -1492,10 +1492,626 @@
   }
 
   /* ================================================================== *
-   * 8. 풀이 생성 — 5장
+   * 8-e. 쉬운 말 풀이 — 30초 요약 · 3단 장(핵심 결론 → 쉬운 풀이 → 실천 한 줄)
+   *   · 명리 용어는 생활어로 풀고, 정밀한 원국·십성·대운 표는 결과의 접힌 '계산 근거'에 그대로 남긴다.
    * ================================================================== */
 
+  var DAY_MASTER_SHORT = {
+    갑: '높이 자라는 나무', 을: '담쟁이 나무', 병: '한낮의 밝은 태양', 정: '작고 오래 타는 촛불',
+    무: '묵직한 산', 기: '기름진 밭', 경: '벼려진 칼', 신: '보석', 임: '큰 강', 계: '이슬비'
+  };
+  var ELEM_NAME = { 목: '목(나무)', 화: '화(불)', 토: '토(흙)', 금: '금(쇠)', 수: '수(물)' };
+  var ELEM_LACK = {
+    목: '새 일을 시작하고 키우는 완충 기운',
+    화: '기분을 밝히고 표현하는 기운',
+    토: '현실을 다지고 중심을 잡는 기운',
+    금: '끊고 맺는 기준',
+    수: '쉬고 흐름을 읽는 기운'
+  };
+  var ELEM_LACK_DESC = {
+    목: '새 일을 시작하고 키우는 기운이 비어 있습니다. 첫 단추를 짧게 잡고 작게 시작해 보세요.',
+    화: '기분을 밝히고 먼저 표현하는 기운이 비어 있습니다. 사람을 만나는 약속을 하나 넣어 보세요.',
+    토: '현실을 다지고 중심을 잡는 기운이 비어 있습니다. 먹고 자는 시간부터 규칙으로 정해 보세요.',
+    금: '끊고 맺는 기준이 비어 있습니다. 미루던 결정 하나를 오늘 끝내 보세요.',
+    수: '쉬고 흐름을 읽는 기운이 비어 있습니다. 잠과 기록을 먼저 챙겨 보세요.'
+  };
+  var STRENGTH_PLAIN = {
+    veryStrong: '기운이 아주 넘치는 편', strong: '기운이 넘치는 편', balanced: '기운이 고른 편',
+    weak: '기운이 조금 부족한 편', veryWeak: '기운이 많이 빠진 편'
+  };
+  var GOD_PLAIN = {
+    bigyeon: '내 힘으로 서는 기운', geobjae: '경쟁하고 몫을 나누는 기운', siksin: '만들고 키우는 기운',
+    sanggwan: '말과 재주로 표현하는 기운', pyeonjae: '여러 길로 들어오는 돈', jeongjae: '한 우물에서 버는 돈',
+    pyeongwan: '압박을 기회로 바꾸는 기운', jeonggwan: '책임과 자리를 지키는 기운',
+    pyeonin: '직관으로 파고드는 기운', jeongin: '배우고 보호받는 기운'
+  };
+  var GOD_SHORT = {
+    bigyeon: '자기 힘', geobjae: '경쟁심', siksin: '만드는 힘', sanggwan: '표현력', pyeonjae: '여러 길 돈',
+    jeongjae: '차곡차곡 저축', pyeongwan: '위기 돌파', jeonggwan: '책임감', pyeonin: '직관·몰입', jeongin: '배움·보호'
+  };
+  var SEUN_PLAIN = {
+    '비겁': '내 자리를 두고 사람과 부딪히기 쉬운 해입니다. 판은 커지지만 몫은 나눠야 합니다.',
+    '식상': '내가 만들고 보여 주는 해입니다. 말과 결과물이 곧 기회가 됩니다.',
+    '재성': '돈과 현실이 구체적으로 움직이는 해입니다. 버는 일보다 지키는 규칙이 중요합니다.',
+    '관성': '책임과 자리가 걸리는 해입니다. 압박이 오지만 그 자리를 버티면 다음이 바뀝니다.',
+    '인성': '배우고 정리하는 해입니다. 밖으로 들이대기보다 안을 채우는 쪽이 이득입니다.'
+  };
+  var DAEUN_PLAIN = {
+    '비겁': '10년간 나를 세우는 시기입니다. 동업과 경쟁이 같이 옵니다.',
+    '식상': '10년간 표현과 생산이 열립니다. 꾸준히 만들면 그게 자산이 됩니다.',
+    '재성': '10년간 현실적인 결실이 붙습니다. 돈이 사람을 따라오는 구간입니다.',
+    '관성': '10년간 책임의 무게가 늘어납니다. 자리를 얻는 만큼 구속도 늘어납니다.',
+    '인성': '10년간 배움과 보호가 붙습니다. 사람과 지식이 안전망이 됩니다.'
+  };
+  var FOCUS_TITLE = { love: '관계', money: '돈', work: '일', health: '건강', clean: '관계 정리', fate: '큰 흐름', daily: '오늘' };
+  var SHINSAL_PLAIN = {
+    cheoneul: '막힐 때 사람이 들어오는 자리',
+    dohwa: '눈에 먼저 띄는 매력',
+    yeokma: '움직이면서 얻는 힘',
+    hwagae: '혼자 파고드는 힘',
+    yangin: '밀어붙이는 힘',
+    baekho: '빠르고 직선적인 힘',
+    goegang: '기준이 분명한 힘'
+  };
+  var SHINSAL_PLAIN_TEXT = {
+    cheoneul: '막힐 때는 혼자 버티지 말고 도움을 청하는 쪽에 문이 먼저 열립니다.',
+    dohwa: '사람이 모이는 힘이지만 관계의 선을 정하는 것이 함께 필요합니다.',
+    yeokma: '움직임을 일이나 루틴 안에 넣으면 성과가 되고, 묶어 두면 변동으로 새어 나갑니다.',
+    hwagae: '사람보다 몰입에서 힘을 얻으니 혼자 깊이 파는 시간을 확보하세요.',
+    yangin: '밀어붙이는 결단은 속도를 조절하는 규칙이 있을 때만 무기가 됩니다.',
+    baekho: '급한 자리에서 강하지만, 말과 행동의 속도를 한 박자 늦추는 게 과제입니다.',
+    goegang: '기준이 분명해 판단이 빠르지만, 그 기준을 하나 양보하는 법을 배우면 전문성이 됩니다.'
+  };
+  var ORGAN = { 목: '간·눈·근육', 화: '심장·혈압·수면', 토: '위·소화·체중', 금: '폐·피부·호흡기', 수: '신장·방광·허리' };
+
+  function plainThin(saju) { return saju.elements.missing.length ? saju.elements.missing[0] : saju.elements.weakest; }
+  function plainThinPct(saju) {
+    var ko = plainThin(saju);
+    var hit = saju.elements.byElem.filter(function (e) { return e.ko === ko; })[0];
+    return hit ? hit.percent : 0;
+  }
+  function ageAtDate(saju, y, m, d) {
+    var b = saju.input;
+    return y - b.year - ((m < b.month || (m === b.month && d < b.day)) ? 1 : 0);
+  }
+
+  /** 올해·내년 세운이 생활 리듬(일지)과 어떻게 엮이는지 — 충·형·합을 생활어로 */
+  function seunCrossPlain(seun, saju, label) {
+    var rel = M.crossRelations(saju.pillars.day, { label: '세운', stemIdx: seun.stemIdx, branchIdx: seun.branchIdx }) || {};
+    if ((rel.branchChung || []).length) return label + ' 기운이 생활 리듬과 부딪혀 이직·이사·관계 정리처럼 판이 바뀌는 일이 생기기 쉽습니다.';
+    if ((rel.branchHyeong || []).length) return label + ' 기운이 생활 리듬에 걸려 가까운 사이의 말투를 조심해야 합니다.';
+    if ((rel.branchHap || []).length) return label + ' 기운이 생활 리듬과 붙어 사람과 일이 안정되는 쪽으로 흐릅니다.';
+    if ((rel.stemHap || []).length) return label + ' 기운이 나를 알아봐 주는 쪽이라 일이 사람을 타고 들어옵니다.';
+    if ((rel.branchPa || []).length || (rel.branchHae || []).length) return label + ' 기운이 생활 리듬과 살짝 어긋나 약속이 흔들리기 쉬우니 기록을 남기세요.';
+    if ((rel.stemChung || []).length) return label + ' 기운이 생각과 말 사이를 흔들어, 결정을 글로 남기는 게 좋습니다.';
+    return label + ' 기운과 생활 리듬이 크게 부딪히거나 붙지 않아, 내가 정한 순서가 그대로 결과가 되는 해입니다.';
+  }
+
+  /** 30초 요약 ② 핵심 흐름 — 주제(관계·돈·일…)에 맞는 한 줄 */
+  function focusFlowLine(saju, theme, tg, keys) {
+    var en = saju.elements, yong = saju.yongsin;
+    var total = Math.round((tg.count(keys[0]) + tg.count(keys[1])) * 2) / 2;
+    var focus = theme.focus;
+    var thin = plainThin(saju);
+    if (focus === 'love') {
+      var txt = total >= 2
+        ? '인연을 보는 힘이 ' + wNum(total) + '자리로 넉넉합니다. 문은 열려 있으니 남은 건 속도 조절입니다.'
+        : total >= 1
+          ? '인연을 보는 힘이 ' + wNum(total) + '자리로 좁은 편입니다. 한 사람에게 집중할 때 문이 열립니다.'
+          : '인연을 보는 힘이 비어 있습니다. 기다리기보다 움직여서 만들 때 열립니다.';
+      if (en.missing.length) txt += ' ' + ELEM_NAME[en.missing[0]] + ' 기운이 없어 마음을 가늠하는 자리에서 한 박자 늦습니다.';
+      return { title: FOCUS_TITLE.love, text: txt };
+    }
+    if (focus === 'money') {
+      var jae = Math.round((tg.count('pyeonjae') + tg.count('jeongjae')) * 2) / 2;
+      var sik = Math.round((tg.count('siksin') + tg.count('sanggwan')) * 2) / 2;
+      var t = jae >= 2 ? '돈이 들어오는 길이 ' + wNum(jae) + '자리라, 문제는 버는 힘이 아니라 새는 곳입니다.'
+        : jae === 0 ? '돈이 들어오는 길이 아직 없습니다. 수입 루트를 하나 더 만들어야 합니다.'
+          : '돈이 들어오는 길은 ' + wNum(jae) + '자리입니다. 버는 힘보다 쌓는 규칙이 먼저입니다.';
+      if (sik > 0 && jae > 0) t += ' 만들고 파는 힘도 ' + wNum(sik) + '자리로 살아 있습니다.';
+      return { title: FOCUS_TITLE.money, text: t };
+    }
+    if (focus === 'work') {
+      return { title: FOCUS_TITLE.work, text: total >= 2
+        ? '일과 자리를 보는 힘이 ' + wNum(total) + '자리로, 조직·계약 쪽이 비교적 잘 맞습니다. 압박을 어디에 쓰느냐가 관건입니다.'
+        : '일과 자리를 보는 힘이 ' + wNum(total) + '자리라, 조직보다 스스로 판을 만드는 쪽이 더 맞습니다.' };
+    }
+    if (focus === 'health') {
+      var under = en.missing[0] || en.weakest;
+      return { title: FOCUS_TITLE.health, text: ELEM_NAME[en.dominant] + ' 기운이 ' + en.byElem[en.dominantIdx].percent + '%로 넘치고 ' + ELEM_NAME[under] + ' 기운이 부족합니다. ' + ORGAN[en.dominant] + ' 쪽이 먼저 신호를 보냅니다.' };
+    }
+    if (focus === 'clean') {
+      return { title: FOCUS_TITLE.clean, text: total >= 2
+        ? '끊는 힘이 ' + wNum(total) + '자리라 한 번 마음먹으면 실제로 정리할 수 있는 사람입니다.'
+        : '끊는 힘이 ' + wNum(total) + '자리로 얇아 정리를 자꾸 미룹니다. 작은 것부터 하나만 끝내세요.' };
+    }
+    if (focus === 'daily') {
+      var f = null;
+      try { f = todayFortune(saju); } catch (e) { f = null; }
+      return { title: FOCUS_TITLE.daily, text: f ? f.headline + ' (' + f.score + '점 · ' + f.grade + ')' : '오늘의 기운을 계산하고 있습니다.' };
+    }
+    var inT = Math.round((tg.count('jeongin') + tg.count('pyeonin')) * 2) / 2;
+    var gwanT = Math.round((tg.count('jeonggwan') + tg.count('pyeongwan')) * 2) / 2;
+    return { title: FOCUS_TITLE.fate, text: '배움·보호 ' + wNum(inT) + '자리, 책임·자리 ' + wNum(gwanT) + '자리입니다. ' +
+      (gwanT >= 3 && inT <= 1 ? '책임은 많은데 보호가 적어 남의 일을 챙기다 내 몫을 뒤로 미룹니다.'
+        : inT >= 3 && gwanT <= 1 ? '보호와 배움은 많은데 자리가 없어 준비만 길어지기 쉽습니다.'
+          : inT + gwanT >= 3 ? '책임과 보호가 함께 있어 큰 틀은 잡혀 있고, 남은 건 순서입니다.'
+            : '아직 판이 크게 열리지 않아 실력을 쌓는 구간입니다.') + ' 필요한 기운은 ' + ELEM_NAME[yong.yongsin] + '입니다.' };
+  }
+
+  /** 앞으로 12개월 안에서 주제에 맞는 영역 점수가 가장 높은 달 2개 (연·월·만 나이) */
+  function importantMonths(saju, theme, thisYear) {
+    var areaKey = { love: 'love', money: 'money', work: 'job', health: 'health' }[theme.focus] || null;
+    var now = new Date();
+    var rows = [], seen = {};
+    [thisYear, thisYear + 1].forEach(function (y) {
+      var mp = monthPlan(saju, y);
+      (mp.months || []).forEach(function (m) {
+        if (new Date(m.startY, m.startM - 1, m.startD) <= now) return;
+        if (seen[m.label]) return;
+        seen[m.label] = 1;
+        rows.push(m);
+      });
+    });
+    var scoreOf = function (m) { return areaKey ? m.areas[areaKey] : m.total; };
+    rows.sort(function (a, b) { return scoreOf(b) - scoreOf(a) || b.total - a.total; });
+    return rows.slice(0, 2).map(function (m) {
+      return {
+        when: m.label,
+        age: '만 ' + ageAtDate(saju, m.startY, m.startM, m.startD) + '세',
+        text: m.tone + ' — ' + m.good,
+        score: scoreOf(m)
+      };
+    });
+  }
+
+  /** ⚡ 30초 요약 4항목 + 일간 한 줄 (결과 최상단 카드) */
+  function thirtySummary(saju, theme, extra) {
+    extra = extra || {};
+    var thisYear = Number(extra.currentYear || new Date().getFullYear());
+    var tg = weightedGods(saju);
+    var keys = keyGodKey(theme.focus, saju.input.gender);
+    var en = saju.elements, dm = saju.dayMaster;
+    var short = DAY_MASTER_SHORT[dm.ko] || dm.read;
+    var thin = plainThin(saju);
+    var domPct = en.byElem[en.dominantIdx].percent;
+    var thinPct = plainThinPct(saju);
+    var sit = normalizeSituation(extra.situation);
+
+    var meLine = dm.read + '(' + short + ') 기운으로, ' + ELEM_NAME[en.dominant] + ' 기운이 ' + domPct + '%로 가장 강하고 ' +
+      ELEM_NAME[thin] + ' 기운이 ' + (en.missing.length ? '비어 있습니다' : thinPct + '%로 가장 얇습니다') + '. ' +
+      (GROUP_HABIT[tg.group] || '한쪽으로 기우는') + ' 사람이라 ' + (GROUP_SNAG[tg.group] || '같은 선택을 반복하기 쉽습니다') + '.';
+
+    var flow = focusFlowLine(saju, theme, tg, keys);
+    var cs = null;
+    if (extra.partnerSaju && theme.partner) {
+      try {
+        var married = sit.relation === '기혼' && (theme.id === 'compat' || theme.id === 'skinship');
+        cs = compatReading(saju, extra.partnerSaju, married ? 'spouse' : 'love', extra.myCode || '', extra.theirCode || '');
+      } catch (e) { cs = null; }
+    }
+    if (cs) flow.text += ' 상대와는 ' + cs.score + '점 · ' + cs.grade + '입니다.';
+
+    var times = importantMonths(saju, theme, thisYear);
+    var mpNow = monthPlan(saju, thisYear).thisMonth;
+    var good0 = String(mpNow.good || '').split('·')[0].trim();
+    var monthText = mpNow.label + '은 ‘' + mpNow.tone + '’입니다. ' +
+      (good0 ? good0 + josa(good0, '을/를') + ' 이번 주 안에 하나만 끝내세요.' : '하나만 정해서 이번 주 안에 끝내세요.');
+
+    return {
+      dayMaster: {
+        read: dm.read, han: dm.han, short: short, elemKo: dm.elemKo,
+        text: dm.read + '(' + short + ')', elemName: ELEM_NAME[dm.elemKo]
+      },
+      items: [
+        { no: 1, mark: '①', label: '지금의 나', text: meLine },
+        { no: 2, mark: '②', label: '핵심 흐름 · ' + flow.title, text: flow.text },
+        { no: 3, mark: '③', label: '중요한 시기 2개', times: times },
+        { no: 4, mark: '④', label: '이번 달 당장 챙길 1가지', text: monthText }
+      ],
+      compat: cs ? { score: cs.score, grade: cs.grade, label: cs.relation.label } : null
+    };
+  }
+
+  /** 키워드 칩 — 명리 용어 대신 생활어 */
+  function plainKeywords(saju, theme, tg) {
+    var en = saju.elements, ilju = ILJU[saju.ganzhi.day];
+    var out = [];
+    out.push(saju.dayMaster.read + ' · ' + (DAY_MASTER_SHORT[saju.dayMaster.ko] || ''));
+    out.push(ELEM_NAME[en.dominant] + ' 기운 ' + en.byElem[en.dominantIdx].percent + '%');
+    out.push(en.missing.length ? ELEM_NAME[en.missing[0]] + ' 기운 없음' : ELEM_NAME[en.weakest] + ' 기운 가장 얇음');
+    out.push(GOD_SHORT[tg.top] || '주된 힘');
+    if (ilju) out.push('‘' + ilju.k + '’');
+    return out.slice(0, 5);
+  }
+
+  /** 한 줄 결론 — 생활어로 */
+  function plainOneLiner(saju, theme, tg) {
+    var en = saju.elements, dm = saju.dayMaster, ilju = ILJU[saju.ganzhi.day];
+    var short = DAY_MASTER_SHORT[dm.ko] || dm.read;
+    var thin = plainThin(saju);
+    var keys = keyGodKey(theme.focus, saju.input.gender);
+    var keyC = Math.round((tg.count(keys[0]) + tg.count(keys[1])) * 10) / 10;
+    var s = dm.read + '(' + short + ') 기운에 ' + (ilju ? '‘' + ilju.k + '’ ' + saju.ganzhi.day + ' 일주' : saju.ganzhi.day) + '입니다. ';
+    s += ELEM_NAME[en.dominant] + ' 기운이 ' + en.byElem[en.dominantIdx].percent + '%로 가장 강하고 ' + ELEM_NAME[thin] + ' 기운이 ' +
+      (en.missing.length ? '비어 있어 ' : '얇아 ') + (GROUP_SNAG[tg.group] || '같은 선택을 반복하기 쉽습니다') + '. ';
+    var verdict;
+    if (theme.focus === 'love') {
+      verdict = keyC >= 2 ? '인연의 문은 열려 있으니 남은 건 속도 조절입니다' : keyC >= 1 ? '인연의 문이 좁으니 한 사람에게 집중할 때 열립니다' : '인연은 기다리기보다 움직여서 만들 때 열립니다';
+    } else if (theme.focus === 'money') {
+      verdict = keyC >= 2 ? '들어오는 길은 여럿이라 남은 건 새는 곳을 막는 일입니다' : '수입 루트를 하나 더 만들어야 합니다';
+    } else if (theme.focus === 'work') {
+      verdict = keyC >= 2 ? '조직·계약 쪽이 맞고, 압박을 어디에 쓰느냐가 관건입니다' : '조직보다 스스로 판을 만드는 쪽이 맞습니다';
+    } else if (theme.focus === 'health') {
+      verdict = ELEM_NAME[en.dominant] + ' 기운을 밖으로 빼고 ' + ELEM_NAME[thin] + ' 기운을 채우는 게 먼저입니다';
+    } else if (theme.focus === 'clean') {
+      verdict = keyC >= 2 ? '실제로 정리하고 끊을 수 있는 힘이 있습니다' : '정리를 자꾸 미루니 작은 것부터 하나만 끝내세요';
+    } else if (theme.focus === 'daily') {
+      var usage = YONG_USAGE[saju.yongsin.yongsin] || YONG_USAGE['토'];
+      verdict = '오늘은 ' + ELEM_NAME[saju.yongsin.yongsin] + ' 기운 — ' + usage.act.split(',')[0].trim() + ' 쪽이 잘 맞습니다';
+    } else {
+      verdict = '필요한 기운은 ' + ELEM_NAME[saju.yongsin.yongsin] + ', 넘치기 쉬운 기운은 ' + ELEM_NAME[saju.yongsin.gisin] + '입니다';
+    }
+    return s + verdict + '.';
+  }
+
+  /** 주제별 3장 — [핵심 결론 → 쉬운 풀이 → 실천 한 줄] */
+  function plainThemeChapter(saju, theme, ctx) {
+    var tg = ctx.tg, keys = ctx.keys, ilju = ctx.ilju, yong = saju.yongsin;
+    var en = saju.elements, seed = ctx.seed, c = CHARACTERS[theme.char] || CHARACTERS.eunbi;
+    var usage = YONG_USAGE[yong.yongsin] || YONG_USAGE['토'];
+    var dm = saju.dayMaster;
+    var total = Math.round((tg.count(keys[0]) + tg.count(keys[1])) * 2) / 2;
+    var partner = ctx.partnerSaju || null;
+    var focus = theme.focus;
+    var thin = plainThin(saju);
+    var domPct = en.byElem[en.dominantIdx].percent;
+    var body = [], conclusion = '', action = '', grounds = [];
+    var mbi = null, pr = null;
+    try { mbi = sajuMbti(saju); if (mbi) pr = mbiPairing(saju, mbi); } catch (e) { mbi = null; pr = null; }
+    var askPick = theme.ask && theme.ask.length ? theme.ask[Math.abs(seed) % theme.ask.length] : '오늘 한 가지를 정해 끝내기';
+
+    if (focus === 'love') {
+      var pGod = saju.input.gender === '남' ? '내가 아끼고 지키고 싶은 사람' : '나를 세워 주는 사람(책임을 지는 쪽)';
+      conclusion = (ilju ? '‘' + ilju.k + '’ ' : '') + saju.ganzhi.day + ' 사주의 인연을 보는 힘(배우자 자리)은 ' + wNum(total) + '자리입니다. ' + (total >= 2 ? '문은 열려 있으니 남은 건 속도 조절입니다.' : total >= 1 ? '문은 좁지만 닫히지 않았으니 한 사람에게 집중할 때 열립니다.' : '기다리기보다 움직여서 만들 때 열립니다.');
+      body.push('‘' + (ilju ? ilju.k : saju.ganzhi.day) + '’ 일주가 연애·결혼 상대를 보는 자리에는 ‘' + pGod + '’에 해당하는 글자가 ' + wNum(total) + '자리 있습니다. ' +
+        (total >= 2 ? '두 자리 이상이라 인연이 들어올 문은 열려 있습니다. 남은 문제는 문이 아니라 속도입니다.'
+          : total >= 1 ? '한 자리뿐이라 문은 좁습니다. 다만 닫혀 있지는 않으니 한 사람에게 집중하는 쪽이 유리합니다.'
+            : '거의 없어 문이 좁습니다. 이 사주는 인연이 기다려서 오기보다 움직여서 만들어지는 쪽입니다.'));
+      if (ilju) body.push('‘' + ilju.k + '’(' + saju.ganzhi.day + ')의 연애 결은 이렇습니다. ' + ilju.r + ' 이 사주는 ' + ELEM_NAME[en.dominant] + ' 기운 ' + domPct + '%가 그 결을 밀어 줍니다.');
+      body.push('내게 ' + ELEM_NAME[thin] + ' 기운이 ' + (en.missing.length ? '없어' : '얇아') + ' 상대의 마음을 가늠하는 자리에서 한 박자 늦을 수 있습니다. 대신 ' + ELEM_NAME[en.dominant] + ' 기운이 ' + domPct + '%라 내 속도에 맞추려는 습성이 있으니, 상대의 속도를 한 번 물어보는 게 좋습니다.');
+      body.push('이 관계에서 바라는 것은 ' + theme.want + ', 두려운 것은 ' + theme.fear + '입니다. ' + theme.watch + ' — 당신의 ' + ELEM_NAME[en.dominant] + ' 기운 ' + domPct + '%가 그런 상태를 더 오래 끌고 갑니다.');
+      if (mbi && pr) body.push('태어난 날 ‘' + (ilju ? ilju.k : saju.ganzhi.day) + '’과 겹쳐 보면, 성격 유형으로 이 사주는 ' + mbi.code + '(' + mbi.name + ') 결입니다. 잘 맞는 쪽은 ' + pr.best[0].code + '(' + pr.best[0].name + '), 부딪히기 쉬운 쪽은 ' + pr.care[0].code + '(' + pr.care[0].name + ')입니다.');
+      if (theme.id === 'family') body.push('집안 문제는 부모·형제 자리(월주)와 집안의 뿌리(년주)를 함께 봅니다. 이 사주의 월주는 ' + saju.ganzhi.month + ', 년주는 ' + saju.ganzhi.year + josa(saju.ganzhi.year, '이라/라') + ' ' + (total >= 2 ? '집안의 큰 틀은 버팀니다.' : '같은 갈등이 명절마다 반복되기 쉽습니다.'));
+      if (theme.id === 'skinship') {
+        var eCnt = function (ko) { var h = en.byElem.filter(function (x) { return x.ko === ko; })[0]; return h ? h.count : 0; };
+        var stS = saju.stages && saju.stages.day;
+        body.push('몸과 마음의 온도는 생활 자리(일지)와 수·화 기운의 비율에서 먼저 갈립니다. 이 사주는 수(회복과 거리) ' + eCnt('수') + '개, 화(열과 표현) ' + eCnt('화') + '개로 ' +
+          (eCnt('화') > eCnt('수') ? '먼저 다가가고 먼저 표현하는 쪽이라 상대의 느린 리듬을 서운함으로 읽기 쉽습니다.' : '표현이 늦고 온도를 천천히 올리는 쪽이라 상대가 재촉하면 문을 닫습니다.') +
+          (stS ? ' 기운의 단계는 ‘' + stS.ko + '’ — ' + STAGE_TEXT[stS.key] : ''));
+      }
+      if (partner) {
+        var cs = compatReading(saju, partner, ctx.partnerRel || 'love', ctx.myCode || '', ctx.theirCode || '');
+        if (cs) {
+          if (cs.godLine) body.push(cs.godLine);
+          if (cs.sajuLine) body.push(cs.sajuLine);
+          if (cs.mbtiLine && cs.mbtiKnown) body.push(cs.mbtiLine);
+          (cs.advice || []).slice(0, 2).forEach(function (a) { body.push('둘이 함께 해볼 일: ' + a + '. ‘' + (ilju ? ilju.k : saju.ganzhi.day) + '’와 ‘' + partner.dayMaster.read + '(' + (DAY_MASTER_SHORT[partner.dayMaster.ko] || '') + ')’ 조합에 잘 맞는 순서입니다.'); });
+        }
+      }
+      action = '이번 주에는 ‘' + askPick + '’' + josa(askPick, '을/를') + ' 해보세요. ' + (ilju ? '‘' + ilju.k + '’ 일주는 ' : '') + usage.dir + ' 방향에서 시작하면 더 편합니다.';
+      grounds = ['인연을 보는 힘 · ' + wNum(total) + '자리', '태어난 날 · ' + saju.ganzhi.day + (ilju ? ' ‘' + ilju.k + '’' : '')];
+      if (partner) grounds.push('상대 · ' + partner.dayMaster.read + '(' + (DAY_MASTER_SHORT[partner.dayMaster.ko] || '') + ')');
+    } else if (focus === 'money') {
+      var jae = Math.round((tg.count('pyeonjae') + tg.count('jeongjae')) * 2) / 2;
+      var sik = Math.round((tg.count('siksin') + tg.count('sanggwan')) * 2) / 2;
+      var bi = Math.round((tg.count('bigyeon') + tg.count('geobjae')) * 2) / 2;
+      conclusion = '‘' + (ilju ? ilju.k : saju.ganzhi.day) + '’ 사주는 돈이 들어오는 길(재물 자리)이 ' + wNum(jae) + '자리입니다. ' + (sik > 0 && jae > 0 ? '만들어서 버는 통로는 살아 있고, 남은 건 새는 곳을 막는 일입니다.' : jae === 0 ? '통로가 좁아 루트를 하나 더 만들어야 합니다.' : '버는 힘은 있는데 굴리는 힘이 약해 통장에 남기는 규칙부터 필요합니다.');
+      body.push('돈을 보는 자리(재물 자리)는 ' + wNum(jae) + '자리, 만들고 파는 힘은 ' + wNum(sik) + '자리, 내 힘과 경쟁심은 ' + wNum(bi) + '자리입니다. ' +
+        (sik > 0 && jae > 0 ? '만든 것이 돈이 되는 통로가 살아 있습니다. 벌 수 있는 구조는 이미 있고, 남은 건 새는 곳을 막는 일입니다.' : jae === 0 ? '돈이 들어오는 통로가 좁습니다. 루트를 하나 더 만들지 않으면 액수가 늘지 않습니다.' : '버는 힘은 있는데 굴리는 힘이 약합니다. 통장에 남기는 규칙부터 만드세요.'));
+      body.push('이 사주의 돈은 ' + ELEM_NAME[en.dominant] + ' ' + domPct + '% 방식(' + ELEM_TRAIT[en.dominant] + ')으로 움직입니다. ' + theme.watch + ' — 이 상태라면 이미 새고 있는 중입니다.');
+      if (ilju) body.push('태어난 날 ‘' + ilju.k + '’(' + saju.ganzhi.day + ')의 돈을 다루는 방식은 이렇습니다. ' + ilju.w);
+      if (mbi && pr) body.push('‘' + (ilju ? ilju.k : saju.ganzhi.day) + '’의 일하는 모습을 유형으로 옮기면 ' + mbi.code + '(' + mbi.name + ')입니다. 손발이 잘 맞는 유형은 ' + pr.best[0].code + '(' + pr.best[0].name + '), 같은 일을 두고 틀어지기 쉬운 유형은 ' + pr.care[0].code + '(' + pr.care[0].name + ')입니다.');
+      action = '이번 주에는 ‘' + askPick + '’' + josa(askPick, '을/를') + ' 해보세요. ' + usage.color + ' 쪽 지갑·소품이 ' + ELEM_NAME[yong.yongsin] + ' 기운을 보태 줍니다.';
+      grounds = ['재물 자리 · ' + wNum(jae) + '자리', '만들고 파는 힘 · ' + wNum(sik) + '자리', '부족한 기운 · ' + ELEM_NAME[thin]];
+    } else if (focus === 'work') {
+      conclusion = '‘' + (ilju ? ilju.k : saju.ganzhi.day) + '’ 사주는 일과 자리를 보는 힘이 ' + wNum(total) + '자리입니다. ' + (total >= 2 ? '조직·계약 쪽이 비교적 잘 맞고, 압박을 어디에 쓰느냐가 관건입니다.' : '스스로 판을 만드는 쪽이 더 맞습니다. 조직에 오래 묶이면 답답해집니다.');
+      body.push('일과 자리를 보는 힘(책임·자리)은 ' + wNum(total) + '자리로, ' + (total >= 2 ? '조직·계약·책임에 비교적 잘 맞습니다. 다만 압박을 어디에 쓰는지가 관건입니다.' : '스스로 판을 만드는 쪽이 더 맞습니다. 조직에 오래 묶이면 답답해집니다.') + ' ' +
+        (saju.strength.key === 'veryWeak' || saju.strength.key === 'weak' ? '기운이 약한 편이라 큰 조직의 압박은 오래 못 버팁니다. 작은 판을 먼저 키우세요.' : '밀어붙일 힘은 있지만, 그 힘을 사람에게 쓰면 반드시 되돌아옵니다.'));
+      body.push('판단 기준은 하나입니다. ' + theme.watch + ' — 이 상태라면 조건을 더 협상할 여지가 있습니다. 이 사주는 ' + saju.ganzhi.day + ' 일주에 ‘' + (STRENGTH_PLAIN[saju.strength.key] || '') + '’(' + saju.strength.percent + '%)라, ' + (saju.strength.key === 'strong' || saju.strength.key === 'veryStrong' ? '밀어붙일 힘은 있으니 조건을 숫자로 적어 들고 가세요' : '혼자 밀기보다 조건을 문서로 만들어 두면 흔들리지 않습니다') + '.');
+      if (ilju) body.push('태어난 날 ‘' + ilju.k + '’의 일 쪽 결은 이렇습니다. ' + ilju.w);
+      if (mbi && pr) body.push('‘' + (ilju ? ilju.k : saju.ganzhi.day) + '’의 일하는 모습을 유형으로 옮기면 ' + mbi.code + '(' + mbi.name + ')입니다. 손발이 잘 맞는 유형은 ' + pr.best[0].code + '(' + pr.best[0].name + '), 같은 일을 두고 틀어지기 쉬운 유형은 ' + pr.care[0].code + '(' + pr.care[0].name + ')입니다.');
+      action = '이번 주에는 ‘' + askPick + '’' + josa(askPick, '을/를') + ' 해보세요. ' + usage.dir + ' 방향 자리에서 집중하면 ' + ELEM_NAME[yong.yongsin] + ' 기운이 붙습니다.';
+      grounds = ['일과 자리 · ' + wNum(total) + '자리', '기운의 세기 · ' + (STRENGTH_PLAIN[saju.strength.key] || '') + ' ' + saju.strength.percent + '%', '태어난 날 · ' + saju.ganzhi.day];
+    } else if (focus === 'health') {
+      var over = en.dominant, under = en.missing[0] || en.weakest;
+      conclusion = '‘' + (ilju ? ilju.k : saju.ganzhi.day) + '’ 사주는 몸에 ' + ELEM_NAME[over] + ' 기운이 ' + domPct + '%로 넘치고 ' + ELEM_NAME[under] + ' 기운이 부족한 구조입니다. ' + ORGAN[over] + ' 쪽이 먼저 신호를 보냅니다.';
+      body.push('몸을 다섯 기운으로 보면 ' + ELEM_NAME[over] + ' 쪽이 과하고 ' + ELEM_NAME[under] + ' 쪽이 부족합니다. 과한 쪽은 ' + ORGAN[over] + ', 부족한 쪽은 ' + ORGAN[under] + josa(ORGAN[under], '이/가') + ' 먼저 신호를 보냅니다.');
+      body.push('이 사주에서 위험한 건 갑자기 무너지는 게 아니라 ' + theme.watch + ' — 이렇게 오래 버티는 것입니다. ' + ELEM_NAME[over] + ' 기운이 ' + domPct + '%로 두꺼운 사주라 ' + (GROUP_SNAG[tg.group] || '한쪽으로 기운 채 버티게') + '. 버티는 동안 몸은 조용히 값을 매기고 있습니다.');
+      var stH = saju.stages && saju.stages.day;
+      if (stH) body.push('생활 리듬의 기운 단계는 ‘' + stH.ko + '’라 회복 리듬도 이 결을 따릅니다. ' + STAGE_TEXT[stH.key]);
+      action = '이번 주에는 ‘' + askPick + '’' + josa(askPick, '을/를') + ' 해보세요. ' + ELEM_NAME[yong.yongsin] + ' 기운을 ' + usage.dir + ' 방향에서 먼저 채워 보세요.';
+      grounds = ['과한 기운 · ' + ELEM_NAME[over] + ' ' + domPct + '%', '부족한 기운 · ' + ELEM_NAME[under], '살필 곳 · ' + ORGAN[over]];
+    } else if (focus === 'clean') {
+      var pw = Math.round(tg.count('pyeongwan') * 10) / 10;
+      var sg = Math.round(tg.count('sanggwan') * 10) / 10;
+      var cleanVerdict = total >= 2 ? '한 번 마음먹으면 실제로 정리할 수 있는 사람입니다' : '자르는 결심보다 미루는 버릇이 앞섭니다';
+      conclusion = '‘' + (ilju ? ilju.k : saju.ganzhi.day) + '’ 사주의 끊는 힘(책임을 버티는 힘 + 말로 정리하는 힘)은 ' + wNum(total) + '자리입니다. ' + cleanVerdict + '.';
+      body.push('끊는 힘은 책임을 버티는 힘(' + wNum(pw) + '자리)과 말로 정리하는 힘(' + wNum(sg) + '자리), 합쳐 ' + wNum(total) + '자리이고 ' + cleanVerdict + '.');
+      body.push('지금 걸리는 것은 ' + theme.watch + '입니다. ' + ELEM_NAME[en.dominant] + ' 기운이 ' + domPct + '%로 두꺼운 사람이 이 상태에 빠지면 ' + (GROUP_SNAG[tg.group] || '한쪽으로 기운 채 버티게') + '. 이 상태를 유지하는 데도 매일 에너지가 나갑니다. 그 에너지가 아깝습니다.');
+      var relx0 = saju.relations || {};
+      var dayTouch = function (arr) { return (arr || []).some(function (x) { return (x.pairs || []).some(function (p) { return p.indexOf('일') >= 0; }); }); };
+      if ((relx0.branchHyeong || []).length) body.push('생활과 배우자 자리(일지)에 걸리는 기운이 있어 끊는 일이 유난히 어렵습니다. 그 사람이 남긴 말이 오래 남는 자리라, 대화 기록을 지우는 쪽이 실제로 효과가 있습니다.');
+      else if (dayTouch(relx0.branchChung)) body.push('생활 자리(일지)가 부딪히는 기운을 맞고 있어 정리는 한 번에 끝나지 않습니다. 세 번에 나눠 끝낸다고 정해 두면 마음이 덜 다칩니다.');
+      if (ilju) body.push('‘' + ilju.k + '’의 결은 이렇습니다. ' + ilju.s);
+      action = '이번 주에는 ‘' + askPick + '’' + josa(askPick, '을/를') + ' 해보세요. ' + saju.ganzhi.day + ' 사주는 ‘' + usage.dir + '’ 방향에서 결단이 빨라집니다.';
+      grounds = ['끊는 힘 · ' + wNum(total) + '자리', '태어난 날 · ' + saju.ganzhi.day + (ilju ? ' ‘' + ilju.k + '’' : ''), '넘치는 기운 · ' + ELEM_NAME[en.dominant] + ' ' + domPct + '%'];
+    } else if (focus === 'daily') {
+      var f = todayFortune(saju);
+      conclusion = '오늘 ' + f.date.m + '월 ' + f.date.d + '일은 ' + f.headline + ' (' + f.score + '점 · ' + f.grade + ').';
+      body.push('오늘은 ' + f.date.m + '월 ' + f.date.d + '일, ' + f.ganZhi + '일입니다. ' + f.headline + '. ' + f.advice);
+      body.push('오늘의 한 줄 — ' + f.action + '. 피할 것 — ' + f.avoid + '.');
+      body.push('행운 색은 ' + f.color + ', 숫자는 ' + f.number + ', 방향은 ' + f.dir + '입니다.');
+      if (mbi) body.push('오늘의 나를 유형으로 보면 ' + mbi.code + '(' + mbi.name + ') 쪽입니다. 오늘은 이 유형이 편해하는 방식으로 하루를 짜보세요 — ' + (mbi.code.charAt(3) === 'J' ? '할 일 세 개를 순서대로 적고 위에서부터 지우기' : '하고 싶은 것 하나를 먼저 하고 나머지는 저녁에 정리') + '.');
+      action = f.action + ' — 오늘 ' + f.ganZhi + '일, ' + dm.read + ' 기운은 ‘' + f.grade + '’ 흐름입니다.';
+      grounds = ['오늘 · ' + f.date.m + '월 ' + f.date.d + '일 ' + f.ganZhi + '일', '오늘 점수 · ' + f.score + '점', '행운 · ' + f.color + ' · ' + f.dir];
+    } else {
+      var inT = Math.round((tg.count('jeongin') + tg.count('pyeonin')) * 2) / 2;
+      var gwanT = Math.round((tg.count('jeonggwan') + tg.count('pyeongwan')) * 2) / 2;
+      var fateVerdict = gwanT >= 3 && inT <= 1 ? '책임은 많은데 보호가 적어 남의 일을 챙기다 내 몫은 뒤로 미룹니다.'
+        : inT >= 3 && gwanT <= 1 ? '보호와 배움은 많은데 자리가 없어 준비만 길어지기 쉽습니다.'
+          : inT + gwanT >= 3 ? '책임과 보호가 함께 있어 큰 틀은 잡혀 있고, 남은 건 순서입니다.'
+            : '아직 판이 크게 열리지 않아 판을 키우기보다 실력을 쌓는 구간입니다.';
+      conclusion = '‘' + (ilju ? ilju.k : saju.ganzhi.day) + '’ 사주는 큰 흐름을 보는 힘이 배움·보호 ' + wNum(inT) + '자리, 책임·자리 ' + wNum(gwanT) + '자리입니다. ' + fateVerdict;
+      body.push('‘' + (ilju ? ilju.k : saju.ganzhi.day) + '’ 사주에서 큰 흐름을 보는 자리를 세어 보면 배움·보호 ' + wNum(inT) + '자리, 책임·자리 ' + wNum(gwanT) + '자리입니다. ' + fateVerdict);
+      body.push('여기서 걸리는 지점은 이겁니다. ' + theme.watch + '. 이 사주는 ' + ELEM_NAME[en.dominant] + ' 기운이 ' + domPct + '%로 두껍고 ' + (GROUP_HABIT[tg.group] || '한쪽으로 기우는') + ' 사주라, 원인은 밖이 아니라 같은 선택을 반복하는 습관 쪽에 있습니다.');
+      if (ilju) body.push('태어난 날 ‘' + ilju.k + '’의 바닥 결은 이렇습니다. ' + ilju.s);
+      if (mbi) body.push('‘' + (ilju ? ilju.k : saju.ganzhi.day) + '’의 성격 유형으로 옮기면 ' + mbi.code + '(' + mbi.name + ') 결입니다. 이 유형은 ' + (mbi.code.charAt(1) === 'S' ? '지금 눈에 보이는 것부터 정리할 때 마음이 놓입니다' : '전체 그림을 먼저 그려야 움직일 수 있습니다') + '.');
+      if (theme.id === 'tojeong') {
+        var mfP = monthlyFortune(saju, ctx.thisYear + 1);
+        var monthLineP = function (m) {
+          var whenP = (m.start.y !== ctx.thisYear + 1 ? m.start.y + '년 ' : '') + m.start.m + '월 ' + m.start.d + '일';
+          return '사주 ' + m.no + '월(' + m.ganZhi + ', ' + whenP + ' ' + m.term + '부터)은 ' + m.tone + '입니다.';
+        };
+        body.push('2027 정미년의 열두 달을 절입 시각 기준으로 펼치면 이렇습니다. ' + mfP.slice(0, 6).map(monthLineP).join(' '));
+        body.push(mfP.slice(6).map(monthLineP).join(' '));
+        var peak = mfP.filter(function (m) { return m.score >= 3; });
+        var low = mfP.filter(function (m) { return m.score <= -2; });
+        body.push('2027년 열두 달 흐름은 아래 달력 표에서도 한눈에 볼 수 있습니다. 큰 결정은 ' + (peak.length ? peak.map(function (m) { return m.no + '월'; }).join('·') + '에 몰아두고, ' : '뚜렷하게 강한 달이 없으니 ') + (low.length ? low.map(function (m) { return m.no + '월'; }).join('·') + '에는 계약·이사·큰 지출을 미루세요.' : '무거운 달도 없어 한 해가 고르게 흐릅니다.'));
+      }
+      action = '이번 주에는 ‘' + askPick + '’' + josa(askPick, '을/를') + ' 해보세요. ' + saju.ganzhi.day + ' 사주의 ' + ELEM_NAME[yong.yongsin] + ' 기운은 ' + usage.dir + ' 방향에서 열립니다.';
+      grounds = ['배움·보호 · ' + wNum(inT) + '자리', '책임·자리 · ' + wNum(gwanT) + '자리', '필요한 기운 · ' + ELEM_NAME[yong.yongsin]];
+    }
+
+    if (c.bridge && c.bridge.length && theme.focus === 'daily') body.push({ voice: pick(c.bridge, seed) });
+    return { no: 3, title: theme.third, conclusion: conclusion, body: body.filter(Boolean), action: action, grounds: grounds };
+  }
+
+  /** 5장 전체 — 모든 장을 [핵심 결론 → 쉬운 풀이 → 실천 한 줄] 3단으로 고정 */
+  function plainChapters(saju, theme, ctx) {
+    var tg = ctx.tg, ilju = ctx.ilju, yong = saju.yongsin;
+    var usage = YONG_USAGE[yong.yongsin] || YONG_USAGE['토'];
+    var en = saju.elements, dm = saju.dayMaster, c = CHARACTERS[theme.char] || CHARACTERS.eunbi;
+    var seed = ctx.seed, thisYear = ctx.thisYear, seunThis = ctx.seunThis, seunNext = ctx.seunNext, dn = ctx.dn;
+    var hl = ctx.hl, sit = ctx.sit;
+    var short = DAY_MASTER_SHORT[dm.ko] || dm.read;
+    var thin = plainThin(saju), thinPct = plainThinPct(saju);
+    var domPct = en.byElem[en.dominantIdx].percent;
+    var st = saju.stages && saju.stages.day;
+    var topGod = GOD_PLAIN[tg.top] || '주된 기운';
+    var actions = actionSet(saju, theme, tg, seed);
+    var chapters = [];
+
+    /* ---------- 1장: 당신이라는 사주 ---------- */
+    var ch1Body = [
+      { voice: pick(c.greet, seed) },
+      '나를 나타내는 글자는 ' + dm.read + '(' + dm.han + ')입니다. ' + (DAY_MASTER[dm.ko] || '') + ' 이 사주에서는 ' + ELEM_NAME[en.dominant] + ' 기운이 ' + domPct + '%로 이 결을 가장 두껍게 받쳐 줍니다.',
+      '태어난 날의 글자는 ' + saju.ganzhi.day + ' — ‘' + (ilju ? ilju.k : short) + '’입니다. ' + (ilju ? ilju.s : '') + ' ‘' + (ilju ? ilju.k : short) + '’ 일주는 ' + ELEM_NAME[en.dominant] + ' 기운 ' + domPct + '%가 그 결을 더 진하게 만듭니다.',
+      '기운의 비율을 세어 보면 ' + en.byElem.map(function (e) { return e.ko + ' ' + e.percent + '%'; }).join(' · ') + '입니다. ' +
+        ELEM_NAME[en.dominant] + ' 기운이 ' + domPct + '%로 가장 두껍고(' + ELEM_TRAIT[en.dominant] + '), ' +
+        (en.missing.length ? ELEM_NAME[thin] + ' 기운은 아예 없습니다. ' + ELEM_LACK[thin] + josa(ELEM_LACK[thin], '을/를') + ' 의식적으로 채워 주세요.'
+          : ELEM_NAME[thin] + ' 기운이 ' + thinPct + '%로 가장 얇습니다. ' + ELEM_LACK[thin] + josa(ELEM_LACK[thin], '을/를') + ' 챙겨 주세요.'),
+      saju.pillars.hour
+        ? '태어난 시각의 글자는 ' + saju.ganzhi.hour + '이고, ' + saju.ganzhi.year + '·' + saju.ganzhi.month + '·' + saju.ganzhi.day + '·' + saju.ganzhi.hour + ' 여덟 글자 전체로 읽었습니다.'
+        : '태어난 시각을 모르니 여섯 글자로 읽었습니다. ' + saju.ganzhi.year + '·' + saju.ganzhi.month + '·' + saju.ganzhi.day + ' 세 기둥을 기준으로 보았고, 시주 두 글자가 비어 있어 실행력·말년 쪽은 넓게 잡았습니다.',
+      st ? '생활과 배우자 자리(일지, ' + saju.pillars.day.branchKo + ' 자리)의 기운 단계는 ‘' + st.ko + '’입니다. ' + (STAGE_TEXT[st.key] || '') : ''
+    ];
+    if (sit.relation) ch1Body.push('지금은 ' + sit.relation + ' 자리라고 하셨죠. 그 자리를 기준으로 읽었습니다.');
+    chapters.push({
+      no: 1, title: '당신이라는 사주',
+      conclusion: '나를 나타내는 기운은 ‘' + dm.read + '(' + short + ')’입니다. ' + ELEM_NAME[en.dominant] + ' 기운이 ' + domPct + '%로 가장 두껍고 ' + ELEM_NAME[thin] + ' 기운은 ' + (en.missing.length ? '비어 있어' : '얇아서') + ' ' + ELEM_LACK[thin] + josa(ELEM_LACK[thin], '을/를') + ' 의식해서 채워야 합니다.',
+      body: ch1Body.filter(Boolean),
+      action: '오늘은 ' + usage.color + ' 계열 소품 하나를 곁에 두고, ' + usage.act.split(',')[0].trim() + josa(usage.act.split(',')[0].trim(), '을/를') + ' 하나만 해보세요. ‘' + (ilju ? ilju.k : saju.ganzhi.day) + '’ 일주의 ' + dm.read + ' 기운은 ' + usage.dir + ' 방향에서 힘을 받습니다.',
+      grounds: [
+        '타고난 기운 · ' + dm.read + '(' + short + ')',
+        '태어난 날 · ' + saju.ganzhi.day + ' ‘' + (ilju ? ilju.k : short) + '’',
+        '가장 강한 기운 · ' + ELEM_NAME[en.dominant] + ' ' + domPct + '%',
+        (en.missing.length ? '비어 있는 기운 · ' : '가장 얇은 기운 · ') + ELEM_NAME[thin] + (en.missing.length ? '' : ' ' + thinPct + '%'),
+        '시주 · ' + (saju.pillars.hour ? saju.ganzhi.hour : '없음(6글자)')
+      ]
+    });
+
+    /* ---------- 2장: 지금 놓인 자리 ---------- */
+    var strengthPlain = STRENGTH_PLAIN[saju.strength.key] || '고른 편';
+    var strengthText = STRENGTH_TEXT[saju.strength.key] || '';
+    if (saju.strength.key === 'veryWeak' || saju.strength.key === 'veryStrong' || saju.strength.key === 'balanced') {
+      strengthText = strengthText.split('. ').slice(1).join('. ');
+    }
+    var seunGrp = GOD_GROUP[seunThis.stemTenGod] || '인성';
+    var rel = saju.relations || {};
+    var joinN = (rel.stemHap || []).length + (rel.branchHap || []).length + (rel.branchSamhap || []).length + (rel.branchBanhap || []).length;
+    var clashN = (rel.stemChung || []).length + (rel.branchChung || []).length;
+    var rubN = (rel.branchHyeong || []).length;
+    var leakN = (rel.branchPa || []).length + (rel.branchHae || []).length;
+    var relClauses = [];
+    if (clashN) relClauses.push('부딪히는 자리는 판이 흔들리기 쉬워 이직·이사·관계 정리 같은 변화로 나타나기 쉽습니다.');
+    if (rubN) relClauses.push('가까운 사이에서 말투가 날카로워지기 쉬운 자리가 있어, 지적보다 부탁으로 말하는 편이 낫습니다.');
+    if (leakN) relClauses.push('겉은 멀쩡한데 서운함이 조금씩 새는 자리가 있어, 참기보다 그날 안에 한 문장으로 말하는 게 좋습니다.');
+    if (joinN) relClauses.push('붙는 자리는 사람과 일이 안정되는 쪽이라, 한 번 맺은 인연을 오래 가져가는 힘이 됩니다.');
+    var joinPart = joinN ? '서로 붙는 자리가 ' + joinN + '곳' : '서로 붙는 자리는 없고';
+    var clashPart = (clashN + rubN + leakN) ? '부딪히거나 어긋나는 자리가 ' + (clashN + rubN + leakN) + '곳 있습니다.' : '부딪히거나 어긋나는 자리도 없습니다.';
+    var relText = (joinN + clashN + rubN + leakN) === 0
+      ? '여덟 글자 안에 서로 부딪히거나 붙는 자리는 잡히지 않습니다. 흔들림은 밖에서 오기보다 큰 흐름(대운·세운)이 들어올 때 생깁니다.'
+      : '여덟 글자 안에서 ' + joinPart + (joinN ? ', ' : ' ') + clashPart + ' ' + relClauses.slice(0, 2).join(' ') + ' ' + saju.ganzhi.day + ' 일주는 이 자리를 ' + (clashN ? '말보다 행동으로 먼저 드러냅니다.' : '오래 품었다가 한 번에 말합니다.');
+    var sh = saju.shinsal || [];
+    var shText = sh.length
+      ? '타고난 재능 이름표는 ' + sh.slice(0, 3).map(function (x) { return x.ko + '(' + (SHINSAL_PLAIN[x.key] || '') + ', ' + x.where.join('·') + ' 자리)'; }).join(', ') + '입니다. ' +
+        sh.slice(0, 2).map(function (x) { return SHINSAL_PLAIN_TEXT[x.key] || ''; }).join(' ')
+      : '타고난 재능 이름표로 붙는 것은 없습니다. 이름표가 적은 사주는 흐름이 단순하고, 큰 흐름의 글자가 그 자리를 대신합니다.';
+    var ch2Body = [
+      '기운이 얼마나 실려 있는지 재 보면 ‘' + strengthPlain + '’(' + saju.strength.percent + '%)입니다. ' + strengthText,
+      '그 기운을 받쳐 주는 힘을 세어 보면 ‘' + topGod + '’ 쪽이 ' + wNum(tg.topW) + '자리로 가장 두껍고' + (tg.second ? ', ‘' + (GOD_PLAIN[tg.second] || '') + '’ 쪽이 ' + wNum(tg.secondW) + '자리로 뒤를 받칩니다. ' : ', 뒤를 받치는 힘은 얇은 편입니다. ') + (TEN_GOD_TEXT[tg.top] ? TEN_GOD_TEXT[tg.top].text : ''),
+      '그래서 이 사주는 ' + (GROUP_HABIT[tg.group] || '한쪽으로 기우는') + ' 사람입니다. 다만 그 힘이 과해져 ' + (GROUP_SNAG[tg.group] || '같은 선택을 반복하기 쉽습니다') + '. 이 기울기를 채워 주는 게 ' + ELEM_NAME[yong.yongsin] + ' 기운입니다. ' + (ilju ? saju.ganzhi.day + ' ‘' + ilju.k + '’ 일주는 이 기울기가 특히 진하게 드러나는 자리입니다.' : ''),
+      relText,
+      shText,
+      '‘' + saju.ganzhi.day + '’ 사주에 올해 ' + thisYear + '년은 ' + seunThis.ganZhi + '년, ' + (SEUN_PLAIN[seunGrp] || '').split('. ')[0] + ' — ' + seunCrossPlain(seunThis, saju, '올해')
+    ];
+    var sitLines2 = situationLines(saju, theme, sit, tg);
+    if (sitLines2.length) ch2Body = [ch2Body[0]].concat(sitLines2, ch2Body.slice(1));
+    chapters.push({
+      no: 2, title: '지금 놓인 자리',
+      conclusion: '기운은 ‘' + strengthPlain + '’(' + saju.strength.percent + '%)이고, 가장 크게 받쳐 주는 힘은 ‘' + topGod + '’입니다. 올해 ' + thisYear + '년 ' + seunThis.ganZhi + '년은 ' + (SEUN_PLAIN[seunGrp] || '').split('.')[0] + '.',
+      body: ch2Body,
+      action: '이번 주에는 ‘' + actions[0] + '’ 하나만 끝내 보세요. ‘' + strengthPlain + '’(' + saju.strength.percent + '%)인 만큼 첫걸음은 작게 잡는 게 좋습니다.',
+      grounds: [
+        '기운의 세기 · ' + strengthPlain + ' ' + saju.strength.percent + '%',
+        '가장 두꺼운 힘 · ' + (GOD_SHORT[tg.top] || '주된 힘') + ' ' + wNum(tg.topW) + '자리',
+        '올해 · ' + thisYear + '년 ' + seunThis.ganZhi,
+        '재능 이름표 · ' + (sh.length ? sh.slice(0, 2).map(function (x) { return x.ko; }).join('·') : '없음')
+      ]
+    });
+
+    /* ---------- 3장: 주제별 ---------- */
+    chapters.push(plainThemeChapter(saju, theme, ctx));
+
+    /* ---------- 4장: 시기 ---------- */
+    var nextYear = thisYear + 1;
+    var dnNow = dn.now, dnNext = dn.next;
+    var grpNow = dnNow ? (GOD_GROUP[dnNow.stemTenGod] || '인성') : null;
+    var grpNext = dnNext ? (GOD_GROUP[dnNext.stemTenGod] || '인성') : null;
+    var seunNextGrp = GOD_GROUP[seunNext.stemTenGod] || '인성';
+    var mpNext = monthPlan(saju, nextYear);
+    var rowFor = function (m) {
+      var hit = null;
+      (mpNext.months || []).forEach(function (r) { if (r.startY === m.start.y && r.startM === m.start.m) hit = r; });
+      return hit;
+    };
+    var bestItems = (hl.best || []).map(function (x) { return { m: x.m, row: rowFor(x.m) }; });
+    var worstItem = hl.worst ? { m: hl.worst.m, row: rowFor(hl.worst.m) } : null;
+    var bestText = bestItems.map(function (x) {
+      var when = x.m.start.y + '년 ' + x.m.start.m + '월';
+      return when + (x.row ? ' — ' + x.row.tone + '(' + x.row.good + ')' : '');
+    }).join(', ');
+    var worstText = worstItem ? (worstItem.m.start.y + '년 ' + worstItem.m.start.m + '월' + (worstItem.row ? ' — ' + worstItem.row.tone : '')) : '';
+    var ch4Body = [];
+    ch4Body.push('10년 단위 큰 흐름(대운)은 ' + (saju.daeun.forward ? '앞으로' : '뒤로') + ' 흐르며 ' + saju.daeun.startAgeText + '에 첫 흐름이 시작됩니다. ' +
+      (dnNow ? '지금은 ' + dnNow.startAge + '세(' + dnNow.startYear + '년)에 들어온 ‘' + (GOD_PLAIN[dnNow.stemTenGod] || '') + '’ 구간입니다. ' + (DAEUN_PLAIN[grpNow] || '') : '아직 첫 큰 흐름 전입니다. ' + saju.daeun.startAgeText + '부터 첫 흐름이 열립니다.'));
+    if (dnNow) {
+      var de = M.stems[dnNow.stemIdx].elem;
+      if (de === yong.yongsinIdx) ch4Body.push('이 흐름의 기운이 내게 필요한 ' + ELEM_NAME[yong.yongsin] + ' 기운이라, 힘이 실리는 쪽으로 흐릅니다.');
+      else if (de === yong.gisinIdx) ch4Body.push('다만 이 흐름의 기운이 넘치기 쉬운 ' + ELEM_NAME[yong.gisin] + ' 기운이라, 같은 일을 해도 체감이 늦습니다.');
+    }
+    if (dnNext) ch4Body.push('다음 큰 흐름은 ' + dnNext.startAge + '세(' + dnNext.startYear + '년)에 시작해 ‘' + (GOD_PLAIN[dnNext.stemTenGod] || '') + '’ 쪽으로 바뀝니다. ' + (DAEUN_PLAIN[grpNext] || '') + ' ' + (dnNext.startAge - dn.age > 0 ? '지금부터 ' + (dnNext.startAge - dn.age) + '년 뒤가 다음 문입니다.' : '바뀌는 해가 코앞입니다.'));
+    ch4Body.push('올해 ' + thisYear + '년은 ' + seunThis.ganZhi + '년입니다. ' + (SEUN_PLAIN[seunGrp] || '') + ' ' + seunCrossPlain(seunThis, saju, '올해') + ' ' + ELEM_NAME[en.dominant] + ' 기운이 ' + domPct + '%로 강한 사주라, 변화가 와도 내 방식대로 소화하려는 힘이 있습니다.');
+    ch4Body.push('내년 ' + nextYear + '년은 ' + seunNext.ganZhi + '년입니다. ' + (SEUN_PLAIN[seunNextGrp] || '') + ' ' + seunCrossPlain(seunNext, saju, '내년') + ' ‘' + saju.ganzhi.day + '’ 일주에 ' + nextYear + '년 ' + seunNext.ganZhi + ' 기운이 이렇게 들어옵니다.');
+    if (bestText) ch4Body.push(nextYear + '년 월별 흐름에서 기운이 트이는 달은 ' + bestText + '입니다. 반면 ' + worstText + '은 기운이 무거우니 큰 결정을 미루고 점검에 쓰세요.');
+    ch4Body.push('기준은 하나입니다. ‘' + actions[0] + '’' + josa(actions[0], '을/를') + ' 이번 주에 시작하고, 큰 결정은 기운이 트이는 달에 몰아 잡으세요. ‘' + (ilju ? ilju.k : saju.ganzhi.day) + '’ 일주는 서두르기보다 때를 맞추는 쪽이 잘 맞습니다.');
+    chapters.push({
+      no: 4, title: '시기 — 대운과 세운',
+      conclusion: [
+        dnNow ? '지금은 ' + dnNow.startAge + '세(' + dnNow.startYear + '년)에 시작한 ‘' + (GOD_PLAIN[dnNow.stemTenGod] || '') + '’ 흐름입니다.' : '아직 첫 큰 흐름 전입니다.',
+        dnNext ? '다음 문은 ' + dnNext.startAge + '세(' + dnNext.startYear + '년)입니다.' : '',
+        bestItems[0] ? '내년 ' + nextYear + '년에는 ' + bestItems[0].m.start.m + '월이 기운이 트이는 달입니다.' : ''
+      ].filter(Boolean).join(' '),
+      body: ch4Body.filter(Boolean),
+      action: '큰 결정은 ' + (bestItems[0] ? bestItems[0].m.start.y + '년 ' + bestItems[0].m.start.m + '월' : nextYear + '년') + '에 몰아 잡고, ' + (worstText || nextYear + '년 무거운 달') + '에는 계약·이사·큰 지출을 미루세요.',
+      grounds: [
+        '지금 흐름 · ' + (dnNow ? dnNow.startAge + '세~ ' + dnNow.startYear + '년' : '첫 흐름 전'),
+        '다음 흐름 · ' + (dnNext ? dnNext.startAge + '세 ' + dnNext.startYear + '년' : '미정'),
+        '올해 · ' + thisYear + ' ' + seunThis.ganZhi,
+        '내년 · ' + nextYear + ' ' + seunNext.ganZhi
+      ]
+    });
+
+    /* ---------- 5장: 지금 할 일 ---------- */
+    var worstNo5 = worstItem ? worstItem.m.start.m + '월' : '';
+    var worstFull = worstItem ? worstItem.m.start.y + '년 ' + worstItem.m.start.m + '월' + (worstItem.row ? ' ‘' + worstItem.row.tone + '’' : '') : worstNo5;
+    var signVoice = pick(c.sign, seed + 3);
+    var ch5Body = [
+      '이 사주는 ' + ELEM_NAME[en.dominant] + ' 기운이 ' + domPct + '%로 가장 많은데 ' + ELEM_NAME[yong.yongsin] + ' 기운이 ' + (en.missing.length ? '아예 없습니다' : thinPct + '%로 가장 얇습니다') + '. 보충은 거창할 필요 없습니다. ' + usage.color + ' 계열, ' + usage.dir + ' 방향, 그리고 ' + usage.act + '. 이 세 가지가 그 기운을 데려옵니다.',
+      '반대로 ' + ELEM_NAME[yong.gisin] + ' 기운이 지나친 날은 ' + usage.avoid + '. 이 하나만 피해도 흐름이 달라집니다. ‘' + (ilju ? ilju.k : saju.ganzhi.day) + '’ 사주는 ' + ELEM_NAME[en.dominant] + ' 기운이 ' + domPct + '%로 두꺼워 그쪽으로 기울기 쉬우니, 하루 한 번은 일부러 반대편을 만드세요.',
+      '‘' + saju.ganzhi.day + '’ 사주(' + ELEM_NAME[en.dominant] + ' ' + domPct + '%)의 이번 주 할 일은 세 가지입니다. ' + actions.map(function (a, i) { return (i + 1) + ') ' + a; }).join(' ') + '.',
+      '기준은 하나만 두세요. ' + ELEM_NAME[yong.yongsin] + ' 기운을 하루 한 번, ' + usage.dir + ' 방향에서 — ' + (ilju ? '‘' + ilju.k + '’ 일주인' : '이 일주인') + ' 당신에게는 ' + (YONG_HABIT[yong.yongsin] || usage.act) + '.',
+      '실행은 이 순서로 쪼개면 됩니다. 이번 주에는 ' + actions[0] + '. 이번 달 안에는 ' + actions[1] + '. ' + (dnNext ? dnNext.startYear + '년 큰 흐름이 바뀌기 전까지는 ' : '올해 안에는 ') + (actions[2] || actions[0]) + josa(actions[2] || actions[0], '을/를') + ' 끝내면 다음 문이 열립니다.',
+      '이 사주에서 조심할 달은 ' + worstFull + '입니다. 그달에는 새 약속이나 큰 지출을 줄이고 정리·점검에 쓰세요. ‘' + dm.read + '(' + short + ')’ 기운은 그달에 ' + usage.avoid + ' 대신 ' + usage.dir + ' 쪽에서 ' + usage.color + ' 소품 하나만 곁에 두세요.',
+      { voice: signVoice }
+    ];
+    chapters.push({
+      no: 5, title: '지금 할 일',
+      conclusion: '‘' + dm.read + '(' + short + ')’ 사주는 ' + ELEM_NAME[en.dominant] + ' 기운 ' + domPct + '%가 넘치고 ' + ELEM_NAME[yong.yongsin] + ' 기운이 부족합니다. ' + usage.color + ' 색과 ' + usage.dir + ' 방향, 그리고 ‘' + usage.act.split(',')[0].trim() + '’' + josa(usage.act.split(',')[0].trim(), '으로/로') + ' 부족한 기운을 채우세요.',
+      body: ch5Body,
+      action: '이번 주 마감 전에 ‘' + (actions[0] || '작은 루틴 하나') + '’ 하나만 끝내도 충분합니다. ‘' + (ilju ? ilju.k : saju.ganzhi.day) + '’ 일주의 ' + dm.read + ' 기운은 ' + usage.color + ' 쪽에서 힘을 보태 줍니다.',
+      grounds: [
+        '채울 기운 · ' + ELEM_NAME[yong.yongsin],
+        '피할 기운 · ' + ELEM_NAME[yong.gisin],
+        '방향 · ' + usage.dir + ' · ' + usage.color
+      ]
+    });
+    return chapters;
+  }
+
+  /** 풀이 생성 — 쉬운 말 5장 + 30초 요약 */
   function buildReading(saju, theme, extra) {
+    extra = extra || {};
+    var sit = normalizeSituation(extra.situation);
+    var c = CHARACTERS[theme.char] || CHARACTERS.eunbi;
+    var now = new Date();
+    var thisYear = Number(extra.currentYear || now.getFullYear());
+    var seed = seedOf(saju, theme.id.length * 13);
+    var tg = weightedGods(saju);
+    var keys = keyGodKey(theme.focus, saju.input.gender);
+    var seunThis = M.seunOf(thisYear, saju.dayMaster.stemIdx);
+    var seunNext = M.seunOf(thisYear + 1, saju.dayMaster.stemIdx);
+    var dn = daeunAt(saju, thisYear);
+    var ilju = ILJU[saju.ganzhi.day] || null;
+    var hl = monthlyHighlight(saju, thisYear + 1);
+    var partnerRel = (sit.relation === '기혼' && (theme.id === 'compat' || theme.id === 'skinship')) ? 'spouse' : 'love';
+    var ctx = {
+      tg: tg, keys: keys, ilju: ilju, seed: seed, thisYear: thisYear, seunThis: seunThis, seunNext: seunNext,
+      dn: dn, hl: hl, sit: sit, partnerSaju: extra.partnerSaju || null, partnerRel: partnerRel,
+      myCode: extra.myCode || '', theirCode: extra.theirCode || ''
+    };
+    var chapters = plainChapters(saju, theme, ctx);
+    var summary30 = thirtySummary(saju, theme, {
+      currentYear: thisYear, situation: sit, partnerSaju: extra.partnerSaju || null,
+      myCode: extra.myCode || '', theirCode: extra.theirCode || ''
+    });
+    return {
+      theme: theme,
+      character: c,
+      situation: sit,
+      partner: extra.partnerSaju ? { ganzhi: extra.partnerSaju.ganzhi, dayMaster: extra.partnerSaju.dayMaster.read } : null,
+      chapters: chapters,
+      summary: {
+        oneLine: plainOneLiner(saju, theme, tg),
+        keywords: plainKeywords(saju, theme, tg),
+        dayMaster: summary30.dayMaster,
+        thirty: summary30.items,
+        compat: summary30.compat
+      },
+      meta: {
+        sun: saju.ganzhi,
+        dayMaster: saju.dayMaster.read,
+        generatedAt: new Date().toISOString()
+      }
+    };
+  }
+
+  /* ================================================================== *
+   * 8. 풀이 생성 — 예전 정밀 5장 (참고용으로 보존, 결과 화면은 buildReading 의 쉬운 말 판을 쓴다)
+   * ================================================================== */
+
+  function buildReadingLegacy(saju, theme, extra) {
     extra = extra || {};
     var sit = normalizeSituation(extra.situation);
     var c = CHARACTERS[theme.char];
@@ -3709,7 +4325,7 @@
     var godName = M.tenGods[godKey] ? M.tenGods[godKey].ko : '';
     var godHits = rel.gods.indexOf(godKey) >= 0;
     score += godHits ? 5 : -1;
-    var godLine = '상대의 일간(' + b.dayMaster.read + ')이 내 사주에 ' + godName + '으로 들어옵니다 — ' +
+    var godLine = '상대의 일간(' + b.dayMaster.read + ')이 내 사주에 ' + godName + (GLOSS[godKey] ? '(' + GLOSS[godKey] + ')' : '') + '으로 들어옵니다 — ' +
       (GOD_REL_MEANING[godKey] || '서로 다른 결의 자리') + '. ' +
       (godHits ? '이 관계에서 가장 자연스럽게 흐르는 자리입니다.' : '이 관계에서 한 번쯤 어긋날 수 있는 자리입니다.');
 
@@ -4033,6 +4649,10 @@
     lifeCats: LIFE_CATS,
     compatReading: compatReading,
     compatRelations: COMPAT_RELATIONS,
+    dayMasterShort: DAY_MASTER_SHORT,
+    elemLack: ELEM_LACK,
+    elemLackDesc: ELEM_LACK_DESC,
+    thirtySummary: thirtySummary,
     monthPlan: monthPlan,
     monthDays: monthDays,
     annualReading: annualReading,

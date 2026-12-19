@@ -191,11 +191,32 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
   ok('결과에는 선택한 테마 하나만 — 다른 운세 섹션 없음',
     ['sec-cross', 'sec-allin', 'sec-year', 'sec-month', 'sec-fit', 'sec-compat', 'reportNav', 'sigCard', 'mbtiCard', 'shareCard', 'todayCard']
       .every((id) => !d.getElementById(id)));
-  ok('계산 근거(원국·오행·대운)는 접힌 details 안에', (function () {
+  ok('계산 근거(원국·십성·대운)는 접힌 details 안에', (function () {
     const core = d.getElementById('resultCore');
     return !!core && core.tagName === 'DETAILS' && core.open === false && core.querySelectorAll('.pillar').length === 4 &&
-      !!core.querySelector('table.data') && core.querySelectorAll('.daeun-item').length === 8 &&
-      core.querySelectorAll('.balance-seg').length === 5;
+      !!core.querySelector('table.data') && core.querySelectorAll('.daeun-item').length === 8;
+  })());
+  ok('오행 기운 분포 막대는 details 밖 결과 상단에', (function () {
+    const core = d.getElementById('resultCore'), bal = d.getElementById('ohaengBalance');
+    return !!bal && !core.contains(bal) && bal.querySelectorAll('.balance-seg').length === 5 && bal.querySelectorAll('.elem-bar').length === 5 &&
+      !!bal.querySelector('.bal-lack');
+  })());
+  ok('결과 머리말 아래 일간 한 줄·30초 요약 4항목 카드', (function () {
+    const dm = d.getElementById('dayMasterLine'), ts = d.getElementById('thirtySummary'), head = d.querySelector('#resultRoot .result-head');
+    if (!dm || !ts) return false;
+    const items = ts.querySelectorAll('.ts-item');
+    return dm.textContent.indexOf('나를 나타내는 기운') >= 0 && dm.textContent.indexOf('병화(한낮의 밝은 태양)') >= 0 &&
+      items.length === 4 && ts.textContent.indexOf('30초 요약') >= 0 && ts.textContent.indexOf('지금의 나') >= 0 &&
+      ts.textContent.indexOf('중요한 시기 2개') >= 0 && ts.textContent.indexOf('이번 달 당장 챙길 1가지') >= 0 &&
+      !!ts.querySelectorAll('.ts-times li').length && ts.querySelectorAll('.ts-times li').length === 2 &&
+      /만 \d+세/.test(ts.textContent) && /\d{4}년 \d+월/.test(ts.textContent) &&
+      (head.compareDocumentPosition(dm) & window.Node.DOCUMENT_POSITION_FOLLOWING) !== 0 &&
+      (dm.compareDocumentPosition(ts) & window.Node.DOCUMENT_POSITION_FOLLOWING) !== 0 &&
+      (ts.compareDocumentPosition(d.querySelector('#resultRoot .one-line')) & window.Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+  })(), (d.getElementById('thirtySummary') || {}).textContent && d.getElementById('thirtySummary').textContent.slice(0, 120));
+  ok('오행 막대는 30초 요약 바로 아래', (function () {
+    const ts = d.getElementById('thirtySummary'), bal = d.getElementById('ohaengBalance');
+    return !!ts && !!bal && (ts.compareDocumentPosition(bal) & window.Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
   })());
   ok('결과 머리말에 캐릭터·입력 정보', d.querySelector('#resultRoot .result-sub').textContent.indexOf('청산도사') >= 0 &&
     d.querySelector('#resultRoot .result-sub').textContent.indexOf('여') >= 0);
@@ -479,8 +500,12 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
   ok('결제 후 맛보기 잠금 해제', !d.getElementById('teaserChapter') && !d.querySelector('#resultRoot .teaser-blur') && !d.getElementById('qaTeaser'));
   {
     const fullCh1 = d.querySelector('#resultRoot .chapter[data-chapter="1"]').textContent;
-    ok('결제 후 1장에 나머지 본문 노출', fullCh1.indexOf('일주는 병자') >= 0 && fullCh1.length > 300,
+    ok('결제 후 1장에 나머지 본문 노출', fullCh1.indexOf('물 위에 뜬 해') >= 0 && fullCh1.length > 300,
       fullCh1.slice(-160));
+    ok('결제 후 5개 장 모두 [핵심 결론 → 쉬운 풀이 → 실천 한 줄] 3단', Array.from(d.querySelectorAll('#resultRoot .chapter')).every((el) =>
+      !!el.querySelector('.chapter-conclusion') && !!el.querySelector('.chapter-plain') && !!el.querySelector('.chapter-action') &&
+      el.querySelector('.chapter-conclusion').textContent.indexOf('핵심 결론') >= 0 && el.querySelector('.chapter-plain').textContent.indexOf('쉬운 풀이') >= 0 &&
+      el.querySelector('.chapter-action').textContent.indexOf('실천 한 줄') >= 0));
   }
   ok('결제 후 페이월 사라짐', !d.getElementById('paywallCard'));
   ok('결제 후 전체 열람 배지', root.textContent.indexOf('전체 열람') >= 0);
@@ -793,9 +818,11 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
       String(q('#resultRoot .chapter').length));
     const core = d.getElementById('resultCore');
     ok('계산 근거 details: 기본 접힘', !!core && core.tagName === 'DETAILS' && core.open === false);
-    ok('계산 근거에 4기둥·정밀 분석표·대운·오행 밸런스', !!core &&
+    ok('계산 근거에 4기둥·정밀 분석표·대운', !!core &&
       core.querySelectorAll('.pillar').length === 4 && core.querySelectorAll('table.data tbody tr').length === 4 &&
-      core.querySelectorAll('.daeun-item').length === 8 && core.querySelectorAll('.balance-seg').length === 5);
+      core.querySelectorAll('.daeun-item').length === 8);
+    ok('오행 기운 분포는 접힌 details 밖 첫 화면', !!d.getElementById('ohaengBalance') && !core.contains(d.getElementById('ohaengBalance')) &&
+      d.querySelectorAll('#resultRoot .balance-seg').length === 5);
     ok('근거 태그 존재', q('#resultRoot .basis-chip').length >= 3, String(q('#resultRoot .basis-chip').length));
     ok('1:1 질문(AI 안내 고지 포함) 유지', !!d.getElementById('qaBox') && !!d.querySelector('#qaBox .ai-notice') &&
       d.querySelector('#qaBox .ai-notice').textContent.indexOf('생성형 AI(Google Gemini)가 생성합니다') >= 0);
@@ -864,8 +891,10 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     ok('궁합 카드에 한 줄 요약', !!card && card.querySelector('.cs-summary').textContent.length > 6 &&
       exp.sajuLine.indexOf(card.querySelector('.cs-summary').textContent) === 0,
       card && card.querySelector('.cs-summary').textContent);
-    ok('궁합 카드는 결과 머리말 아래·한 줄 결론 위(결과 상단)', !!card && !!dc.querySelector('#compatScore + .one-line') &&
-      (dc.querySelector('.theme-result .result-head').compareDocumentPosition(card) & wc.Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+    ok('궁합 카드는 결과 머리말 아래·30초 요약·한 줄 결론보다 위(결과 상단)', !!card &&
+      (dc.querySelector('.result-head').compareDocumentPosition(card) & wc.Node.DOCUMENT_POSITION_FOLLOWING) !== 0 &&
+      (card.compareDocumentPosition(dc.getElementById('thirtySummary')) & wc.Node.DOCUMENT_POSITION_FOLLOWING) !== 0 &&
+      (card.compareDocumentPosition(dc.querySelector('.one-line')) & wc.Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
     ok('궁합 카드 접근성 라벨(점수·등급)', !!card && card.getAttribute('aria-label').indexOf(exp.score + '점') >= 0 &&
       card.getAttribute('aria-label').indexOf(exp.grade) >= 0, card && card.getAttribute('aria-label'));
     domC.window.close();
@@ -1373,9 +1402,13 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
 
     const rdg = w.__yw.state.reading;
     const lens = rdg.chapters.map((c) => c.body.reduce((n, p) => n + String(p && p.voice ? p.voice : p).length, 0));
-    ok('유료 2~5장 정적 분량 보강(장별·총량)', lens[1] >= 1200 && lens[3] >= 900 && lens[4] >= 800 && lens.reduce((a, b) => a + b, 0) >= 4400, lens.join(','));
-    ok('2장 핵심 조언·4장 시기별 팁·5장 실행 팁', /핵심 조언/.test(rdg.chapters[1].body.slice(-1)[0]) &&
-      /시기별 행동 팁/.test(rdg.chapters[3].body.slice(-2)[0]) && /실행은 이 순서/.test(rdg.chapters[4].body.slice(-3, -1)[0]));
+    ok('유료 2~5장 정적 분량(장별·총량)', lens[1] >= 450 && lens[3] >= 450 && lens[4] >= 450 && lens.reduce((a, b) => a + b, 0) >= 2400, lens.join(','));
+    ok('모든 장 3단 구조 데이터: 핵심 결론·쉬운 풀이·실천 한 줄', rdg.chapters.every((c) => c.conclusion && c.conclusion.length > 12 &&
+      Array.isArray(c.body) && c.body.length >= 3 && c.action && c.action.length > 10));
+    ok('쉬운 말 풀이: 본문·근거에 한자 일간 표기·태약 같은 용어 없음', (function () {
+      const txt = rdg.chapters.map((c) => c.conclusion + ' ' + c.body.map((p) => p && p.voice ? p.voice : p).join(' ') + ' ' + c.action + ' ' + c.grounds.join(' ')).join(' ');
+      return !/태약|신강|신약|태강|\d+자리 관성|일간 [가-힣]{2} · 일주/.test(txt);
+    })());
     ok('리포트 신규 영역 NaN·undefined 없음', !/NaN|undefined|\[object Object\]/.test(dd.getElementById('resultRoot').textContent));
     domC.window.close();
   }
