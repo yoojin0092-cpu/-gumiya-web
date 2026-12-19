@@ -2076,6 +2076,51 @@
     return true;
   }
 
+  /* ---------------- 궁합 점수 (상대 생년월일을 넣은 궁합류 테마 전용) ----------------
+     content.js 의 compatReading() 이 계산한 18~96점·등급을 결과 맨 위 카드로 보여 준다.
+     상대 생년월일이 비어 있으면 state.partner 가 null 이라 카드 자체를 만들지 않는다(0점·가짜 점수 금지). */
+  function compatScoreData(theme) {
+    if (!theme || !theme.partner || !state.saju || !state.partner) return null;
+    try {
+      // 연애 상태를 '기혼'으로 고른 궁합·속궁합은 배우자 자리(spouse)로, 나머지 연애 테마는 연인·썸(love)으로 본다
+      var married = state.situation && state.situation.relation === '기혼' && (theme.id === 'compat' || theme.id === 'skinship');
+      var cs = C.compatReading(state.saju, state.partner, married ? 'spouse' : 'love', myMbti(), '');
+      if (!cs || typeof cs.score !== 'number' || !isFinite(cs.score)) return null;
+      return cs;
+    } catch (e) { return null; }
+  }
+
+  /** 궁합 한 줄 요약 — sajuLine 의 첫 문장만 따 온다 */
+  function compatOneLine(cs) {
+    var line = String((cs && cs.sajuLine) || '').trim();
+    if (!line) {
+      var god = String((cs && cs.godLine) || '');
+      return god ? god.split(' — ')[0] + '.' : '';
+    }
+    var m = /^(.+?[.!?])(?:\s|$)/.exec(line);
+    return m ? m[1] : line;
+  }
+
+  /** 결과 상단 궁합 점수 카드 HTML — 상대 생년월일이 있을 때만 */
+  function compatScoreCard(theme) {
+    var cs = compatScoreData(theme);
+    if (!cs) return '';
+    var score = Math.max(0, Math.min(100, Math.round(cs.score)));
+    var grade = String(cs.grade || '');
+    var line = compatOneLine(cs);
+    var lens = cs.relation && cs.relation.label ? cs.relation.label + ' · ' : '';
+    return '<section class="compat-score" id="compatScore" data-compat-score="' + score + '" aria-label="' +
+      esc(lens + '궁합 점수 ' + score + '점' + (grade ? ', ' + grade : '')) + '">' +
+      '<div class="cs-score" aria-hidden="true"><b>' + score + '</b><span>점</span></div>' +
+      '<div class="cs-body">' +
+      '<p class="cs-kicker">' + esc(lens) + '궁합 점수</p>' +
+      '<p class="cs-grade">' + esc(grade) + '</p>' +
+      (line ? '<p class="cs-summary">' + esc(line) + '</p>' : '') +
+      '</div>' +
+      '<div class="cs-meter" aria-hidden="true"><i style="width:' + score + '%"></i></div>' +
+      '</section>';
+  }
+
   function renderResult() {
     var host = $('resultRoot');
     if (!host || !state.reading) return;
@@ -2150,6 +2195,7 @@
       esc(s.input.year + '.' + s.input.month + '.' + s.input.day + ' ' + (s.input.timeUnknown ? '시간 모름' : pad2(s.input.hour) + ':' + pad2(s.input.minute)) + ' · ' + s.input.gender) +
       '</p>' + statusBadge + '</div></div>' +
 
+      compatScoreCard(t) +
       '<div class="one-line">' + esc(r.summary.oneLine) + '</div>' +
       (kw ? '<div class="kw-row" style="margin:10px 0 4px;">' + kw + '</div>' : '') +
       partnerLine +

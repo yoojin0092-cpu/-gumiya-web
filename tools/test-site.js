@@ -835,6 +835,86 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     domHome.window.close();
   }
 
+  /* ---------- 8-d. 궁합 점수 카드 — 상대 생년월일을 넣은 궁합류 테마 결과 상단 ---------- */
+  {
+    const fill = async (domK, partnerDate, whoDate) => {
+      const kw = domK.window, kd = kw.document;
+      await wait(450);
+      kd.getElementById('birthDate').value = whoDate || '1993-10-22';
+      kd.getElementById('birthTime').value = '08:00';
+      if (partnerDate) kd.getElementById('partnerDate').value = partnerDate;
+      kd.getElementById('sajuForm').dispatchEvent(new kw.Event('submit', { bubbles: true, cancelable: true }));
+      await wait(350);
+      return { w: kw, d: kd };
+    };
+
+    // (1) 우리 궁합 진단 + 상대 생년월일 → 점수·등급·한 줄 요약 카드가 결과 맨 위에
+    const domC = loadPage('index.html', '?theme=compat', { gumiya_shrine_v1: '1' });
+    const { w: wc, d: dc } = await fill(domC, '1992-03-04');
+    const card = dc.getElementById('compatScore');
+    const exp = wc.GumiyaContent.compatReading(wc.__yw.state.saju, wc.__yw.state.partner, 'love', '', '');
+    ok('궁합(상대 입력): 결과 상단 점수 카드 표시', !!card && dc.querySelector('.theme-result[data-theme-result="compat"] #compatScore') === card);
+    ok('궁합 점수 = compatReading 계산값(18~96)', !!card && Number(card.getAttribute('data-compat-score')) === exp.score &&
+      exp.score >= 18 && exp.score <= 96 && /^\d+$/.test(card.querySelector('.cs-score b').textContent.trim()) &&
+      card.querySelector('.cs-score b').textContent.trim() === String(exp.score),
+      card && (card.getAttribute('data-compat-score') + ' vs ' + exp.score));
+    ok('궁합 카드에 점수 단위(점)·등급 표시', !!card && card.textContent.indexOf('점') >= 0 &&
+      card.querySelector('.cs-grade').textContent === exp.grade && exp.grade.length > 2,
+      card && card.querySelector('.cs-grade').textContent);
+    ok('궁합 카드에 한 줄 요약', !!card && card.querySelector('.cs-summary').textContent.length > 6 &&
+      exp.sajuLine.indexOf(card.querySelector('.cs-summary').textContent) === 0,
+      card && card.querySelector('.cs-summary').textContent);
+    ok('궁합 카드는 결과 머리말 아래·한 줄 결론 위(결과 상단)', !!card && !!dc.querySelector('#compatScore + .one-line') &&
+      (dc.querySelector('.theme-result .result-head').compareDocumentPosition(card) & wc.Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+    ok('궁합 카드 접근성 라벨(점수·등급)', !!card && card.getAttribute('aria-label').indexOf(exp.score + '점') >= 0 &&
+      card.getAttribute('aria-label').indexOf(exp.grade) >= 0, card && card.getAttribute('aria-label'));
+    domC.window.close();
+
+    // (2) 상대 생년월일이 비면 점수 카드 없음 (0점·가짜 점수 금지)
+    const domNo = loadPage('index.html', '?theme=compat', { gumiya_shrine_v1: '1' });
+    const { d: dn } = await fill(domNo, '');
+    ok('궁합(상대 비움): 점수 카드 없음', !dn.getElementById('compatScore') && !dn.querySelector('#resultRoot .compat-score') &&
+      !dn.querySelector('#resultRoot .result-partner'));
+    ok('궁합(상대 비움): 0점 같은 가짜 점수 문구 없음', !/(^|[^0-9])0점/.test(dn.querySelector('#resultRoot .theme-result').textContent));
+    domNo.window.close();
+
+    // (3) 재회·속궁합·짝사랑도 상대를 넣으면 점수 카드
+    for (const tid of ['reunion', 'skinship', 'crush']) {
+      const domK = loadPage('index.html', '?theme=' + tid, { gumiya_shrine_v1: '1' });
+      const { w: wk, d: dk } = await fill(domK, '1990-05-17');
+      const ck = dk.getElementById('compatScore');
+      const ek = wk.GumiyaContent.compatReading(wk.__yw.state.saju, wk.__yw.state.partner, 'love', '', '');
+      ok(tid + ': 상대 입력 시 궁합 점수 카드', !!ck && Number(ck.getAttribute('data-compat-score')) === ek.score &&
+        dk.querySelector('.theme-result[data-theme-result="' + tid + '"] #compatScore') === ck,
+        tid + ' ' + (ck && ck.getAttribute('data-compat-score')) + ' vs ' + ek.score);
+      domK.window.close();
+    }
+
+    // (4) 속궁합 + 상대 비움 → 점수 없음
+    const domS = loadPage('index.html', '?theme=skinship', { gumiya_shrine_v1: '1' });
+    const { d: ds } = await fill(domS, '');
+    ok('속궁합(상대 비움): 점수 카드 없음', !ds.getElementById('compatScore'));
+    domS.window.close();
+
+    // (5) 상대가 필요 없는 테마(평생운)는 상대 날짜를 넣어도 점수 카드 없음
+    const domL = loadPage('index.html', '?theme=life', { gumiya_shrine_v1: '1' });
+    const { w: wl, d: dl } = await fill(domL, '1992-03-04');
+    ok('상대 없는 테마(평생운): 상대 날짜를 넣어도 점수 카드 없음', !dl.getElementById('compatScore') &&
+      wl.__yw.state.partner === null, String(wl.__yw.state.partner));
+    domL.window.close();
+
+    // (6) 연애 상태 '기혼' → 우리 궁합은 배우자 자리(spouse)로 계산
+    const domM = loadPage('index.html', '?theme=compat', { gumiya_shrine_v1: '1' });
+    const { w: wm, d: dm } = await fill(domM, '1992-03-04');
+    dm.querySelector('#relationSeg button[data-rel="기혼"]').dispatchEvent(new wm.MouseEvent('click', { bubbles: true }));
+    await wait(350);
+    const em = wm.GumiyaContent.compatReading(wm.__yw.state.saju, wm.__yw.state.partner, 'spouse', '', '');
+    const cm = dm.getElementById('compatScore');
+    ok('연애 상태 기혼 → 배우자 궁합 점수로 다시 계산', !!cm && Number(cm.getAttribute('data-compat-score')) === em.score &&
+      cm.textContent.indexOf('배우자') >= 0, cm && (cm.getAttribute('data-compat-score') + ' vs ' + em.score));
+    domM.window.close();
+  }
+
   /* ---------- 8-e. 첫 화면은 곧바로 사주 보기 · 인트로는 버튼을 눌렀을 때만(0초·소리 100%) · iOS 즉시재생 대응 ---------- */
   {
     const sdom = loadPage('index.html');

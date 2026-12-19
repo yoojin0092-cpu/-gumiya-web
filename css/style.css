@@ -2454,3 +2454,44 @@ body.pay-open { overflow: hidden; }
 .result-core > h2, .result-core > .hint { margin-left: 14px; margin-right: 14px; }
 .result-core > .daeun-track, .result-core > .table-scroll { margin-left: 10px; margin-right: 10px; }
 .theme-result > .one-line { margin-top: 8px; }
+
+/* 궁합 점수 카드 — 상대 생년월일을 넣은 궁합류 테마(궁합·재회·속궁합·짝사랑) 결과 상단 */
+.compat-score {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 14px 0 0;
+  padding: 15px 16px 17px;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(229, 184, 105, 0.32);
+  background:
+    radial-gradient(130% 150% at 100% 0%, rgba(229, 184, 105, 0.16), transparent 58%),
+    radial-gradient(90% 130% at 0% 100%, rgba(255, 46, 99, 0.12), transparent 62%),
+    var(--surface);
+  overflow: hidden;
+}
+.compat-score .cs-score {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  min-width: 76px;
+  padding-right: 14px;
+  border-right: 1px solid var(--border);
+}
+.compat-score .cs-score b {
+  font-size: 42px;
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.compat-score .cs-score span { margin-left: 2px; font-size: 13px; font-weight: 800; color: var(--gold); }
+.compat-score .cs-body { flex: 1 1 auto; min-width: 0; }
+.compat-score .cs-kicker { margin: 0 0 1px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em; color: var(--muted); }
+.compat-score .cs-grade { margin: 0 0 3px; font-size: 14px; font-weight: 800; line-height: 1.4; color: #fff; }
+.compat-score .cs-summary { margin: 0; font-size: 11.5px; line-height: 1.55; color: #cfcfda; word-break: keep-all; }
+.compat-score .cs-meter { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, 0.06); }
+.compat-score .cs-meter i { display: block; height: 100%; border-radius: 0 99px 99px 0; background: linear-gradient(90deg, var(--gold), var(--pink)); }

@@ -337,6 +337,12 @@ const OTHER_SECTIONS = ['sec-cross', 'sec-allin', 'sec-year', 'sec-month', 'sec-
       dd.querySelector('.result-partner').textContent.indexOf('일간') >= 0 &&
       dd.querySelector('.result-partner').textContent.indexOf('일주') >= 0);
     ok('재회운 결과: 3장에 상대 사주 반영', w.__yw.state.reading.chapters[2].body.join(' ').indexOf('상대의 일간') >= 0);
+    ok('재회운 결과: 상대를 넣으면 궁합 점수 카드', (function () {
+      const cs = dd.getElementById('compatScore');
+      const e = w.GumiyaContent.compatReading(w.__yw.state.saju, w.__yw.state.partner, 'love', '', '');
+      return !!cs && Number(cs.getAttribute('data-compat-score')) === e.score &&
+        cs.textContent.indexOf('점') >= 0 && cs.textContent.indexOf(e.grade) >= 0;
+    })(), dd.getElementById('compatScore') && dd.getElementById('compatScore').textContent);
     ok('재회운 결과: 테마 질문·티저·캐릭터', dd.getElementById('resultRoot').textContent.indexOf('은비호') >= 0);
     domT.window.close();
 
