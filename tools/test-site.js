@@ -199,7 +199,8 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
   ok('오행 기운 분포 막대는 details 밖 결과 상단에', (function () {
     const core = d.getElementById('resultCore'), bal = d.getElementById('ohaengBalance');
     return !!bal && !core.contains(bal) && bal.querySelectorAll('.balance-seg').length === 5 && bal.querySelectorAll('.elem-bar').length === 5 &&
-      !!bal.querySelector('.bal-lack');
+      !!bal.querySelector('.elem-bars') && bal.querySelectorAll('.elem-bars > .elem-bar').length === 5 &&
+      !!bal.querySelector('.elem-bar.is-empty .eb-none') && !!bal.querySelector('.bal-lack');
   })());
   ok('결과 머리말 아래 일간 한 줄·30초 요약 4항목 카드', (function () {
     const dm = d.getElementById('dayMasterLine'), ts = d.getElementById('thirtySummary'), head = d.querySelector('#resultRoot .result-head');

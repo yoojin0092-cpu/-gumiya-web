@@ -1212,7 +1212,7 @@
       '<span class="balance-score"><b>' + bal.score + '</b> 균형 · ' + esc(bal.label) + '</span>' +
       '</div>' +
       '<div class="balance-stack" role="img" aria-label="오행 비율 ' + esc(s.elements.byElem.map(function (e) { return e.ko + ' ' + e.percent + '%'; }).join(', ')) + '">' + segs + '</div>' +
-      bars +
+      '<div class="elem-bars">' + bars + '</div>' +
       lacks +
       '<p class="balance-note">' + notes.join(' · ') + '</p>' +
       '<p class="hint">여덟 글자(시간 모름은 여섯 글자)에 들어 있는 기운의 비율입니다. 100에 가까울수록 다섯 기운이 고르게 잡혀 있습니다.</p>' +
