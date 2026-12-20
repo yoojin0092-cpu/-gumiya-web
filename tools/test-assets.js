@@ -87,6 +87,21 @@ ok('테마 PNG/WebP 쌍 누락 0', missPair.length === 0, missPair.join(','));
 ok('테마 PNG 640×800 전부', badPng.length === 0, badPng.slice(0, 4).join(', '));
 ok('테마 WebP 800×1000 전부', badWebp.length === 0, badWebp.slice(0, 4).join(', '));
 ok('테마 이미지 해시 중복 0', dupImg === 0, String(dupImg));
+/* 2-b. 로고·파비콘 에셋 무결성 (2026-12-21) */
+ok('로고 심볼/워드마크 PNG(RGBA 투명) 존재', (function () {
+  const a = fs.readFileSync(path.join(ROOT, 'assets/logo/symbol.png')), b = fs.readFileSync(path.join(ROOT, 'assets/logo/wordmark.png'));
+  return a.slice(1, 4).toString() === 'PNG' && b.slice(1, 4).toString() === 'PNG' && a[25] === 6 && b[25] === 6 &&
+    pngDim(path.join(ROOT, 'assets/logo/symbol.png')).w === 280 && pngDim(path.join(ROOT, 'assets/logo/wordmark.png')).h === 117;
+})());
+ok('파비콘 PNG 크기: 32×32 · 16×16 · 192×192', JSON.stringify(pngDim(path.join(ROOT, 'assets/logo/favicon-32x32.png'))) === '{"w":32,"h":32}' &&
+  JSON.stringify(pngDim(path.join(ROOT, 'assets/logo/favicon-16x16.png'))) === '{"w":16,"h":16}' &&
+  JSON.stringify(pngDim(path.join(ROOT, 'assets/logo/favicon-192x192.png'))) === '{"w":192,"h":192}');
+ok('애플 터치 아이콘 180×180 (루트·assets 동일)', JSON.stringify(pngDim(path.join(ROOT, 'assets/logo/apple-touch-icon.png'))) === '{"w":180,"h":180}' &&
+  sha(fs.readFileSync(path.join(ROOT, 'apple-touch-icon.png'))) === sha(fs.readFileSync(path.join(ROOT, 'assets/logo/apple-touch-icon.png'))));
+ok('favicon.ico ICO 헤더(00 00 01 00) + 16/32/48 3종', (function () {
+  const b = fs.readFileSync(path.join(ROOT, 'favicon.ico'));
+  return b[0] === 0 && b[1] === 0 && b[2] === 1 && b[3] === 0 && b.readUInt16LE(4) === 3;
+})());
 const heroWebp = webpDim(path.join(ROOT, 'assets/webp/hero-gumiho.webp'));
 const heroPng = pngDim(path.join(ROOT, 'assets/hero-gumiho.png'));
 ok('히어로 이미지 존재·정상 크기', !!heroWebp && heroWebp.w === 640 && heroWebp.h === 960 && !!heroPng && heroPng.w === 667 && heroPng.h === 1000,

@@ -862,6 +862,75 @@ IPCHUN.forEach(function (row) {
   ok('연간 변수 문장', an.variable.length > 20);
   ok('2027 간지 = 정미', an.ganZhi === '정미', an.ganZhi);
 
+  /* 13-6. 2027 정미년 삼재 체크 · 월별 하이라이트 (2026-12-21 추가) */
+  // 칼럼(10-samjae-and-aekmagi·16-2027-samjae-zodiac)의 연도표와 100% 일치해야 한다
+  const SAMJAE_COLUMN = [
+    [2025, '을사', '돼지·토끼·양', '들삼재'], [2026, '병오', '돼지·토끼·양', '눌삼재'], [2027, '정미', '돼지·토끼·양', '날삼재'],
+    [2028, '무신', '호랑이·말·개', '들삼재'], [2029, '기유', '호랑이·말·개', '눌삼재'], [2030, '경술', '호랑이·말·개', '날삼재'],
+    [2031, '신해', '소·뱀·닭', '들삼재'], [2032, '임자', '소·뱀·닭', '눌삼재'], [2033, '계축', '소·뱀·닭', '날삼재'],
+    [2034, '갑인', '쥐·용·원숭이', '들삼재'], [2035, '을묘', '쥐·용·원숭이', '눌삼재'], [2036, '병진', '쥐·용·원숭이', '날삼재']
+  ];
+  const sjBad = SAMJAE_COLUMN.filter(function (row) {
+    const x = C.samjaeOfYear(row[0]);
+    return !x || x.ganzhi !== row[1] || x.samjaeLabel !== row[2] || x.stage !== row[3];
+  });
+  ok('삼재 연도표 2025~2036 = 기존 칼럼과 100% 일치', sjBad.length === 0, sjBad.map(function (r) { return r[0] + ':' + JSON.stringify(C.samjaeOfYear(r[0])); }).slice(0, 3).join(' / '));
+  ok('2027 정미년 삼재띠 = 해묘미(돼지·토끼·양) · 날삼재', (function () {
+    const x = C.samjaeOfYear(2027);
+    return x.samjaeAnimals.join('·') === '돼지·토끼·양' && x.stage === '날삼재' && x.startYear === 2025 &&
+      x.memberBranches.map(function (b) { return M.branches[b].animal; }).sort().join('·') === ['돼지', '토끼', '양'].sort().join('·');
+  })());
+  // 1995-05-10 돼지띠 → 2027 날삼재(마지막 해), 2025 들·2026 눌 단계
+  const sd = M.compute({ year: 1995, month: 5, day: 10, hour: 8, minute: 0, timeUnknown: false, gender: '여' }, { jaMode: 'jasi' });
+  const sjD = C.samjaeFor(sd, 2027);
+  ok('돼지띠(1995) → 2027 날삼재 · 단계 [2025 들, 2026 눌, 2027 날]', sjD.isSamjae === true && sjD.userAnimal === '돼지' && sjD.stage === '날삼재' &&
+    sjD.span.map(function (x) { return x.year + x.stage + (x.active ? '*' : ''); }).join(' ') === '2025들삼재 2026눌삼재 2027날삼재*' &&
+    sjD.span[2].active === true, JSON.stringify(sjD.span));
+  // 1993-10-22 닭띠 → 2027 삼재 아님, 다음 삼재 2031~2033(들·눌·날)
+  const sjN = C.samjaeFor(s, 2027);
+  ok('닭띠(1993) → 2027 삼재 아님 · 다음 삼재 2031 들삼재', sjN.isSamjae === false && sjN.userAnimal === '닭' && sjN.startYear === 2031 &&
+    sjN.span.map(function (x) { return x.year + x.stage; }).join(' ') === '2031들삼재 2032눌삼재 2033날삼재', String(sjN.startYear));
+  // 띠는 입춘 기준 사주년 — 1996-02-01은 입춘 전이라 여전히 1995(돼지)띠다
+  const beforeIp = M.compute({ year: 1996, month: 2, day: 1, hour: 12, minute: 0, timeUnknown: false, gender: '여' }, { jaMode: 'jasi' });
+  const afterIp = M.compute({ year: 1996, month: 2, day: 10, hour: 12, minute: 0, timeUnknown: false, gender: '여' }, { jaMode: 'jasi' });
+  ok('삼재 띠는 입춘 기준(1996-02-01 돼지띠 → 삼재 / 1996-02-10 쥐띠 → 아님)',
+    beforeIp.sajuYear === 1995 && C.samjaeFor(beforeIp, 2027).isSamjae === true &&
+    afterIp.sajuYear === 1996 && C.samjaeFor(afterIp, 2027).isSamjae === false,
+    beforeIp.sajuYear + '/' + afterIp.sajuYear);
+  // 월별 하이라이트 — monthlyFortune(월운 엔진) 점수 상위 3·하위 3이고, 시기 챕터의 monthlyHighlight와 모순 없음
+  const ya = C.yearAhead(s, 2027);
+  ok('2027 yearAhead: 간지 정미·양의 해', ya && ya.ganzhi === '정미' && ya.zodiac === '양');
+  ok('2027 좋은 달 3개·조심할 달 3개(중복 없음)', ya.good.length === 3 && ya.care.length === 3 &&
+    ya.good.every(function (m) { return ya.care.every(function (c) { return c.no !== m.no; }); }) &&
+    ya.good.every(function (m) { return ya.good.filter(function (x) { return x.no === m.no; }).length === 1; }));
+  ok('2027 월별 점수 = monthlyFortune 점수와 동일', (function () {
+    const rows = C.monthlyFortune(s, 2027);
+    return ya.good.concat(ya.care).every(function (m) {
+      const r = rows.filter(function (x) { return x.no === m.no; })[0];
+      return r && r.score === m.score && r.tone === m.tone && r.ganZhi === m.ganZhi;
+    });
+  })());
+  ok('2027 좋은 달 = 점수 상위 3 · 조심할 달 = 점수 하위 3', (function () {
+    const rows = C.monthlyFortune(s, 2027).slice().sort(function (a, b) { return b.score - a.score || a.no - b.no; });
+    const top3 = rows.slice(0, 3).map(function (m) { return m.no; }).sort(function (a, b) { return a - b; }).join(',');
+    const bot3 = rows.slice(-3).map(function (m) { return m.no; }).sort(function (a, b) { return a - b; }).join(',');
+    return ya.good.map(function (m) { return m.no; }).join(',') === top3 && ya.care.map(function (m) { return m.no; }).join(',') === bot3;
+  })());
+  ok('시기 챕터 월운 하이라이트(monthlyHighlight)와 모순 없음', (function () {
+    const hl = C.helper.monthlyHighlight(s, 2027);
+    const goodNos = ya.good.map(function (m) { return m.no - 1; });
+    const careNos = ya.care.map(function (m) { return m.no - 1; });
+    return hl.best.every(function (b) { return goodNos.indexOf(b.m.idx) >= 0; }) && careNos.indexOf(hl.worst.m.idx) >= 0;
+  })());
+  // 다양한 생년월일에서도 항상 3개씩·모순 없음
+  const probeDates = [[1984, 2, 10], [1990, 3, 4], [1995, 5, 10], [2001, 11, 3], [1978, 7, 7], [2008, 1, 20]];
+  ok('여러 사주에서 2027 좋은 달·조심할 달 3개씩 유지', probeDates.every(function (d) {
+    const p = M.compute({ year: d[0], month: d[1], day: d[2], hour: 9, minute: 0, timeUnknown: false, gender: '여' }, { jaMode: 'jasi', longitudeMin: -32 });
+    const a = C.yearAhead(p, 2027);
+    return a.good.length === 3 && a.care.length === 3 && a.samjae && typeof a.samjae.isSamjae === 'boolean' &&
+      a.good.every(function (m) { return m.label && m.tone && m.ganZhi; });
+  }));
+
 }
 
 

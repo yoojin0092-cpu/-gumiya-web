@@ -1396,6 +1396,97 @@
     return { best: best, worst: worst, year: year };
   }
 
+  /* ================================================================== *
+   * 2-f. 2027 정미년 삼재 체크 · 월별 하이라이트 (2026-12-21 추가)
+   *   삼재 규칙은 columns/10-samjae-and-aekmagi.html · 16-2027-samjae-zodiac.html 과 동일:
+   *   해묘미(돼지·토끼·양) → 2025 들·2026 눌·2027 날, 인오술 → 2028~2030,
+   *   사유축 → 2031~2033, 신자진 → 2034~2036
+   * ================================================================== */
+  var SAMJAE_TABLE = [
+    { start: 5, groupKey: '해묘미', label: '돼지·토끼·양', animals: ['돼지', '토끼', '양'] }, // 사오미년
+    { start: 8, groupKey: '인오술', label: '호랑이·말·개', animals: ['호랑이', '말', '개'] }, // 신유술년
+    { start: 11, groupKey: '사유축', label: '소·뱀·닭', animals: ['소', '뱀', '닭'] }, // 해자축년
+    { start: 2, groupKey: '신자진', label: '쥐·용·원숭이', animals: ['쥐', '용', '원숭이'] } // 인묘진년
+  ];
+  var SAMJAE_STAGES = ['들삼재', '눌삼재', '날삼재'];
+  var ANIMAL_EMOJI = { '쥐': '🐭', '소': '🐮', '호랑이': '🐯', '토끼': '🐰', '용': '🐲', '뱀': '🐍', '말': '🐴', '양': '🐑', '원숭이': '🐵', '닭': '🐓', '개': '🐶', '돼지': '🐷' };
+
+  /** 연도 하나의 삼재 정보 — 연도 지지가 속한 세 해 묶음과 삼재띠·단계 */
+  function samjaeOfYear(year) {
+    year = Number(year);
+    var yearBranch = ((year - 4) % 12 + 12) % 12; // 자=0 … 해=11
+    var row = null, offset = -1;
+    for (var i = 0; i < SAMJAE_TABLE.length; i++) {
+      var o = (yearBranch - SAMJAE_TABLE[i].start + 12) % 12;
+      if (o <= 2) { row = SAMJAE_TABLE[i]; offset = o; break; }
+    }
+    if (!row) return null;
+    var ys = ((year - 4) % 10 + 10) % 10;
+    var members = row.animals.map(function (name) {
+      for (var b = 0; b < M.branches.length; b++) if (M.branches[b].animal === name) return b;
+      return -1;
+    });
+    return {
+      year: year, branchIdx: yearBranch, ganzhi: M.ganZhiName(ys, yearBranch),
+      groupKey: row.groupKey, samjaeLabel: row.label, samjaeAnimals: row.animals.slice(),
+      memberBranches: members,
+      stage: SAMJAE_STAGES[offset], stageIndex: offset,
+      startYear: year - offset
+    };
+  }
+
+  /** 내 사주(입춘 기준 띠)로 그 해 삼재 여부·단계·해당 3년 구간 */
+  function samjaeFor(saju, year) {
+    if (!saju) return null;
+    var y = samjaeOfYear(year);
+    if (!y) return null;
+    var ub = saju.pillars.year.branchIdx;
+    var userAnimal = M.branches[ub].animal;
+    var isSamjae = y.memberBranches.indexOf(ub) >= 0;
+    var start = isSamjae ? y.startYear : null;
+    for (var yy = y.year; yy <= y.year + 12 && start === null; yy++) {
+      var c = samjaeOfYear(yy);
+      if (c.memberBranches.indexOf(ub) >= 0 && c.stageIndex === 0) start = yy;
+    }
+    var span = [];
+    for (var k = 0; k < 3; k++) {
+      span.push({ year: start + k, stage: SAMJAE_STAGES[k], active: start + k === y.year });
+    }
+    return {
+      year: y.year, isSamjae: isSamjae, userBranchIdx: ub, userAnimal: userAnimal,
+      userEmoji: ANIMAL_EMOJI[userAnimal] || '🦊',
+      yearStage: y.stage,
+      stage: isSamjae ? y.stage : null, stageIndex: isSamjae ? y.stageIndex : -1,
+      groupKey: y.groupKey, samjaeLabel: y.samjaeLabel, samjaeAnimals: y.samjaeAnimals.slice(),
+      span: span, startYear: start
+    };
+  }
+
+  /** 그 해 월운 하이라이트 — monthlyFortune(용신·희신·기신 + 일지 합·충·형·파·해) 점수 상위 3·하위 3 */
+  function yearAhead(saju, year) {
+    if (!saju) return null;
+    year = Number(year);
+    var seun = M.seunOf(year, saju.dayMaster.stemIdx);
+    var rows = monthlyFortune(saju, year);
+    var best = rows.slice().sort(function (a, b) { return b.score - a.score || a.no - b.no; }).slice(0, 3)
+      .sort(function (a, b) { return a.no - b.no; });
+    var care = rows.slice().sort(function (a, b) { return a.score - b.score || b.no - a.no; }).slice(0, 3)
+      .sort(function (a, b) { return a.no - b.no; });
+    function pick(m) {
+      return {
+        no: m.no, label: (m.start.y !== year ? m.start.y + '년 ' : '') + m.start.m + '월',
+        month: m.start.m, year: m.start.y, ganZhi: m.ganZhi, term: m.term,
+        score: m.score, tone: m.tone, why: m.why.slice(0, 2)
+      };
+    }
+    return {
+      year: year, ganzhi: seun.ganZhi, hanja: seun.hanja, zodiac: seun.animal,
+      samjae: samjaeFor(saju, year),
+      good: best.map(pick), care: care.map(pick),
+      engine: '용신·희신·기신과 일지 합·충으로 매긴 월운 점수 (세운 월운 엔진과 동일)'
+    };
+  }
+
   function monthName(item, withNote) {
     var m = item && item.m ? item.m : item;
     var base = (m.start.m) + '월 ' + m.termName + ' 이후(' + m.ganZhi + ')';
@@ -4628,6 +4719,9 @@
     buildPreview: buildPreview,
     decisiveYear: decisiveYear,
     monthlyFortune: monthlyFortune,
+    samjaeOfYear: samjaeOfYear,
+    samjaeFor: samjaeFor,
+    yearAhead: yearAhead,
     ilju: ILJU,
     hourBranchText: HOUR_BRANCH,
     buildReading: buildReading,

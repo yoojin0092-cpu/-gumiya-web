@@ -74,6 +74,30 @@ htmls.forEach((f) => {
 ok('실행되는 인라인 스크립트가 모두 CSP 해시로 허용', inlineScripts > 0 && unhashed.length === 0, inlineScripts + ' / ' + unhashed.join(', '));
 ok('JSON-LD 등 데이터 블록은 CSP 해시 대상 제외', dataBlocks >= 25 && (headers.match(/'sha256-/g) || []).length <= inlineScripts + 2,
   dataBlocks + ' / ' + (headers.match(/'sha256-/g) || []).length);
+// 2026-12-21: 상단 로고(AFTER-1) · 파비콘/애플터치아이콘 전 페이지 적용 감사
+const LOGO_PAGES = htmls.filter((f) => fs.readFileSync(f, 'utf8').indexOf('<a class="logo"') >= 0);
+ok('공통 헤더 로고 페이지 30개(홈·칼럼 목록·약관·방침·404·칼럼 25편)', LOGO_PAGES.length === 30, String(LOGO_PAGES.length));
+ok('옛 헤더 텍스트 로고(구미야 🦊) 남은 페이지 없음', htmls.every((f) => fs.readFileSync(f, 'utf8').indexOf('구미야 🦊') < 0));
+ok('모든 공통 헤더 페이지: 여우 심볼+wordmark 로고 이미지·aria-label', LOGO_PAGES.every((f) => {
+  const t = fs.readFileSync(f, 'utf8');
+  return /<a class="logo" href="(?:\.\.\/)?index\.html" aria-label="구미야 GUMIYA">/.test(t) &&
+    t.indexOf('class="logo-mark"') >= 0 && t.indexOf('assets/logo/symbol.png') >= 0 &&
+    t.indexOf('class="logo-word"') >= 0 && t.indexOf('assets/logo/wordmark.png') >= 0 &&
+    t.indexOf('<span class="logo-sub">구미호 사주</span>') >= 0;
+}));
+ok('모든 HTML 페이지: 파비콘(ico·png)·애플터치아이콘 링크 + 옛 이모지 파비콘 제거', htmls.filter((f) => !/google[0-9a-f]+\.html$/i.test(f)).every((f) => {
+  const t = fs.readFileSync(f, 'utf8');
+  return t.indexOf('favicon.ico') >= 0 && t.indexOf('assets/logo/favicon-32x32.png') >= 0 &&
+    t.indexOf('assets/logo/apple-touch-icon.png') >= 0 && t.indexOf('rel="apple-touch-icon"') >= 0 &&
+    t.indexOf('data:image/svg+xml') < 0;
+}));
+ok('파비콘·로고 에셋 파일 실재', ['favicon.ico', 'apple-touch-icon.png', 'assets/logo/symbol.png', 'assets/logo/wordmark.png',
+  'assets/logo/favicon-32x32.png', 'assets/logo/favicon-16x16.png', 'assets/logo/favicon-192x192.png', 'assets/logo/apple-touch-icon.png']
+  .every((f) => fs.existsSync(path.join(ROOT, f))));
+ok('CSS: 헤더 로고 높이 30px·워드마크 15px·헤더 최소 32px 유지', /\.logo \.logo-mark\s*\{[^}]*height:\s*30px/.test(read('css/style.css')) &&
+  /\.logo \.logo-word\s*\{[^}]*height:\s*15px/.test(read('css/style.css')) && /\.logo\s*\{[^}]*min-height:\s*32px/.test(read('css/style.css')));
+ok('CSS: KASI 배지·2027 카드 스타일 존재', /\.kasi-badge\s*\{/.test(read('css/style.css')) && /\.year27-card\s*\{/.test(read('css/style.css')) && /\.y27-list\b/.test(read('css/style.css')));
+
 ok('인라인 이벤트 핸들러(onclick 등) 없음', !/\son(?:click|load|error|input|change|submit)=/i.test(htmls.map((f) => fs.readFileSync(f, 'utf8')).join('\n')));
 
 // 맛보기 티저 전환 — 옛 '유료 1장 무료' 안내 제거·잠금 가드 확인

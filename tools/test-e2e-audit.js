@@ -215,9 +215,24 @@ const OTHER_SECTIONS = ['sec-cross', 'sec-allin', 'sec-year', 'sec-month', 'sec-
   await wait(250);
   ok('출생지 미국 → 경도 보정 -8분으로 즉시 재계산', window.__yw.state.saju && window.__yw.state.saju.flags.longitudeMin === -8,
     window.__yw.state.saju && String(window.__yw.state.saju.flags.longitudeMin));
+  ok('KASI 배지: 출생지 미국 변경 시 즉시 갱신(워싱턴 D.C. 진태양시 -8분 보정)', (function () {
+    const kb = d.getElementById('kasiBadge');
+    return !!kb && kb.getAttribute('data-city') === 'us' && kb.getAttribute('data-longitude-min') === '-8' &&
+      kb.textContent.indexOf('미국 워싱턴 D.C. 진태양시 -8분 보정') >= 0 && kb.textContent.indexOf('서울') < 0;
+  })(), (d.getElementById('kasiBadge') || {}).textContent);
   change(window, d.getElementById('birthCity'), 'kr');
   await wait(250);
   ok('출생지 대한민국 → 경도 보정 -32분으로 되돌림', window.__yw.state.saju && window.__yw.state.saju.flags.longitudeMin === -32);
+  ok('KASI 배지: 대한민국 복귀 시 서울 진태양시 -32분 보정으로 갱신', (function () {
+    const kb = d.getElementById('kasiBadge');
+    return !!kb && kb.getAttribute('data-city') === 'kr' && kb.getAttribute('data-longitude-min') === '-32' &&
+      kb.textContent.indexOf('서울 진태양시 -32분 보정') >= 0;
+  })());
+  ok('KASI 배지: 관법(자시 처리) 선택값을 그대로 표시', (function () {
+    const kb = d.getElementById('kasiBadge');
+    return !!kb && kb.getAttribute('data-ja-mode') === window.__yw.state.saju.jaMode &&
+      kb.textContent.indexOf('자시 3관법(') >= 0 && kb.textContent.indexOf('적용') >= 0;
+  })());
 
   // 2-3. 스토리 프리뷰는 자동으로 열리지 않고, __yw.openStory 로 열면 '손님' 인트로
   ok('유료 테마 진입 시 스토리 프리뷰 자동 오픈 안 함', d.getElementById('storyOverlay').hidden === true);

@@ -219,6 +219,48 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     const ts = d.getElementById('thirtySummary'), bal = d.getElementById('ohaengBalance');
     return !!ts && !!bal && (ts.compareDocumentPosition(bal) & window.Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
   })());
+  ok('KASI 신뢰 배지: 입력 확인 배지 아래·결과 머리말 위(결과 최상단)', (function () {
+    const kb = d.getElementById('kasiBadge'), head = d.querySelector('#resultRoot .result-head'), bc = d.getElementById('birthCheckBadge');
+    return !!kb && kb.getAttribute('role') === 'note' &&
+      (bc.compareDocumentPosition(kb) & window.Node.DOCUMENT_POSITION_FOLLOWING) !== 0 &&
+      (kb.compareDocumentPosition(head) & window.Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+  })());
+  ok('KASI 배지: 정밀 만세력·서울 진태양시 -32분·자시 3관법(정자시설)·한로 구간', (function () {
+    const kb = d.getElementById('kasiBadge');
+    if (!kb) return false;
+    const t = kb.textContent;
+    return t.indexOf('KASI 정밀 만세력') >= 0 && t.indexOf('서울 진태양시 -32분 보정') >= 0 &&
+      t.indexOf('자시 3관법(정자시설) 적용') >= 0 && t.indexOf('계유년') >= 0 && t.indexOf('한로 구간 출생') >= 0 &&
+      t.indexOf('KASI 공표 24절기와 1분 이내 일치') >= 0 &&
+      kb.getAttribute('data-city') === 'kr' && kb.getAttribute('data-longitude-min') === '-32' && kb.getAttribute('data-ja-mode') === 'jasi';
+  })(), (d.getElementById('kasiBadge') || {}).textContent);
+  ok('2027 정미년 카드: 닭띠 → 삼재 아님(안정기)·다음 삼재 2031', (function () {
+    const c = d.getElementById('year2027Card');
+    if (!c) return false;
+    const t = c.textContent;
+    return c.getAttribute('data-samjae') === 'false' && c.getAttribute('data-zodiac') === '닭' &&
+      t.indexOf('2027 정미년') >= 0 && t.indexOf('삼재 체크') >= 0 && t.indexOf('닭띠') >= 0 &&
+      t.indexOf('2027년 삼재 아님') >= 0 && t.indexOf('안정기') >= 0 &&
+      t.indexOf('돼지·토끼·양(해묘미 · 날삼재)') >= 0 && t.indexOf('다음 삼재는 2031년 들삼재부터') >= 0;
+  })(), (d.getElementById('year2027Card') || {}).textContent && d.getElementById('year2027Card').textContent.slice(0, 140));
+  ok('2027 월별 하이라이트: 좋은 달 3·조심할 달 3이 월운 엔진과 일치·모순 없음', (function () {
+    const c = d.getElementById('year2027Card');
+    if (!c) return false;
+    const C = window.GumiyaContent, saju = window.__yw.state.saju;
+    const exp = C.yearAhead(saju, 2027), hl = C.helper.monthlyHighlight(saju, 2027);
+    const good = c.querySelectorAll('#y27Good li'), care = c.querySelectorAll('#y27Care li');
+    const goodText = c.querySelector('#y27Good').textContent, careText = c.querySelector('#y27Care').textContent;
+    return good.length === 3 && care.length === 3 && exp.good.length === 3 && exp.care.length === 3 &&
+      exp.good.every(function (m, i) { return good[i].querySelector('b').textContent === m.label && goodText.indexOf(m.tone) >= 0 && goodText.indexOf(m.why[0]) >= 0; }) &&
+      exp.care.every(function (m, i) { return care[i].querySelector('b').textContent === m.label && careText.indexOf(m.tone) >= 0 && careText.indexOf(m.why[0]) >= 0; }) &&
+      hl.best.every(function (b) { return goodText.indexOf(b.m.start.m + '월') >= 0; }) &&
+      careText.indexOf(hl.worst.m.start.m + '월') >= 0;
+  })(), (d.getElementById('year2027Card') || {}).textContent);
+  ok('2027 카드 위치: 오행 분포 아래·한 줄 결론 위(결과 상단 요약)', (function () {
+    const c = d.getElementById('year2027Card'), bal = d.getElementById('ohaengBalance'), ol = d.querySelector('#resultRoot .one-line');
+    return !!c && (bal.compareDocumentPosition(c) & window.Node.DOCUMENT_POSITION_FOLLOWING) !== 0 &&
+      (c.compareDocumentPosition(ol) & window.Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+  })());
   ok('결과 머리말에 캐릭터·입력 정보', d.querySelector('#resultRoot .result-sub').textContent.indexOf('청산도사') >= 0 &&
     d.querySelector('#resultRoot .result-sub').textContent.indexOf('여') >= 0);
 
@@ -943,6 +985,27 @@ function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
     ok('연애 상태 기혼 → 배우자 궁합 점수로 다시 계산', !!cm && Number(cm.getAttribute('data-compat-score')) === em.score &&
       cm.textContent.indexOf('배우자') >= 0, cm && (cm.getAttribute('data-compat-score') + ' vs ' + em.score));
     domM.window.close();
+  }
+
+  /* ---------- 8-d2. 2027 삼재 카드 — 돼지띠(1995)는 날삼재(마지막 해)·3년 단계 표시 ---------- */
+  {
+    const domSj = loadPage('index.html', '#saju', { gumiya_shrine_v1: '1' });
+    await wait(420);
+    const wsj = domSj.window, dsj = wsj.document;
+    dsj.getElementById('birthDate').value = '1995-05-10';
+    dsj.getElementById('birthTime').value = '08:00';
+    dsj.getElementById('sajuForm').dispatchEvent(new wsj.Event('submit', { bubbles: true, cancelable: true }));
+    await wait(380);
+    const csj = dsj.getElementById('year2027Card');
+    ok('2027 삼재 카드(돼지띠 1995): 날삼재·마지막 해·3년 단계', !!csj && csj.getAttribute('data-samjae') === 'true' &&
+      csj.getAttribute('data-zodiac') === '돼지' && csj.textContent.indexOf('2027 정미년 삼재') >= 0 &&
+      csj.textContent.indexOf('날삼재 (마지막 해)') >= 0 && csj.querySelectorAll('.y27-phases li').length === 3 &&
+      csj.querySelectorAll('.y27-phases li.active').length === 1 &&
+      csj.querySelector('.y27-phases li.active').textContent === '2027 날삼재' &&
+      csj.textContent.indexOf('2028년 입춘에 풀립니다') >= 0, csj && csj.textContent.slice(0, 140));
+    ok('2027 삼재 카드(돼지띠 1995): 좋은 달·조심할 달 3개씩', !!csj &&
+      csj.querySelectorAll('#y27Good li').length === 3 && csj.querySelectorAll('#y27Care li').length === 3);
+    domSj.window.close();
   }
 
   /* ---------- 8-e. 첫 화면은 곧바로 사주 보기 · 인트로는 버튼을 눌렀을 때만(0초·소리 100%) · iOS 즉시재생 대응 ---------- */

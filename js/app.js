@@ -2184,6 +2184,73 @@
       '<ol class="ts-list">' + items + '</ol></section>';
   }
 
+  /* ---------------- KASI 만세력 계산 근거 신뢰 배지 (결과 최상단) ---------------- */
+  function kasiBadgeHtml(s) {
+    if (!s || !s.flags || !s.terms) return '';
+    var city = cityOf() || {};
+    var opts = currentOpts();
+    var lon = Number(s.flags.longitudeMin) || 0;
+    var cityTxt = city.key === 'kr' ? (city.rep || '서울') : (city.rep ? city.name + ' ' + city.rep : (city.name || '출생지'));
+    var lonTxt;
+    if (opts.manualLongitude) lonTxt = cityTxt + ' 기준 ' + (lon > 0 ? '+' : '') + lon + '분 수동 보정';
+    else if (lon === 0 && !s.flags.dstApplied) lonTxt = cityTxt + ' 표준시 그대로(경도 보정 없음)';
+    else lonTxt = cityTxt + ' 진태양시 ' + (lon > 0 ? '+' : '') + lon + '분 보정';
+    if (s.flags.dstApplied) lonTxt += ' + 서머타임 -60분';
+    var ja = M.jaModeInfo(s.jaMode);
+    var term = s.terms.current || {};
+    var sub = s.ganzhi.year + '년 · ' + (term.name || '절기') + ' 구간 출생 · KASI 공표 24절기와 1분 이내 일치';
+    return '<div class="kasi-badge" id="kasiBadge" role="note" aria-label="만세력 계산 근거" data-city="' + esc(city.key || '') + '" data-longitude-min="' + lon + '" data-ja-mode="' + esc(s.jaMode) + '">' +
+      '<span class="kb-check" aria-hidden="true">✓</span>' +
+      '<div class="kb-body">' +
+      '<p class="kb-line"><b>KASI 정밀 만세력</b> · ' + esc(lonTxt) + ' · 자시 3관법(' + esc(ja.label) + ') 적용</p>' +
+      '<p class="kb-sub">' + esc(sub) + '</p>' +
+      '</div></div>';
+  }
+
+  /* ---------------- 2027 정미년 삼재 체크 & 월별 하이라이트 요약 카드 ---------------- */
+  function y27MonthList(list) {
+    return (list || []).map(function (m) {
+      var why = (m.why && m.why.length) ? '<em>' + esc(m.why.join(' · ')) + '</em>' : '';
+      return '<li><b>' + esc(m.label) + '</b><span>' + esc(m.tone) + '</span>' + why + '</li>';
+    }).join('');
+  }
+
+  function year2027Card(s) {
+    if (!s) return '';
+    var ya = null;
+    try { ya = C.yearAhead(s, 2027); } catch (e) { ya = null; }
+    if (!ya || !ya.samjae || !ya.good || !ya.good.length) return '';
+    var sj = ya.samjae;
+    var verdict, note, phases = '';
+    if (sj.isSamjae) {
+      var phaseTxt = sj.stageIndex === 0 ? '첫 해' : (sj.stageIndex === 1 ? '가운데 해' : '마지막 해');
+      var advice = sj.stageIndex === 2
+        ? '나가는 해입니다. 끝낼 것을 정해 마무리하고 계약·큰 지출은 한 번 더 확인하세요.'
+        : (sj.stageIndex === 1 ? '머무는 해입니다. 판을 키우기보다 지키는 쪽을 권합니다.' : '새 기운이 드는 해입니다. 새로 벌이는 일은 6개월 미뤄 준비만 하세요.');
+      verdict = '<b>2027 정미년 삼재</b> — ' + esc(sj.stage) + ' (' + phaseTxt + ')';
+      phases = '<ul class="y27-phases" aria-label="삼재 3년 단계">' + sj.span.map(function (x) {
+        return '<li' + (x.active ? ' class="active"' : '') + '>' + x.year + ' ' + esc(x.stage) + '</li>';
+      }).join('') + '</ul>';
+      note = '2027 정미년은 돼지·토끼·양(해묘미)의 ' + esc(sj.yearStage) + '입니다. 삼재는 입춘(2027.2.4)에 들어 2028년 입춘에 풀립니다. ' + advice;
+    } else {
+      verdict = '<b>2027년 삼재 아님</b> (안정기)';
+      note = '2027 정미년 삼재띠는 돼지·토끼·양(해묘미 · ' + esc(sj.yearStage) + ')입니다. ' + esc(sj.userAnimal) + '띠는 해당하지 않고, 다음 삼재는 ' + sj.startYear + '년 ' + esc(sj.span[0].stage) + '부터입니다.';
+    }
+    return '<section class="year27-card" id="year2027Card" data-samjae="' + (sj.isSamjae ? 'true' : 'false') + '" data-zodiac="' + esc(sj.userAnimal) + '" aria-labelledby="y27Title">' +
+      '<div class="year27-head"><h3 class="year27-title" id="y27Title">2027 정미년 <span class="y27-amp">삼재 체크</span> · 월별 하이라이트</h3>' +
+      '<span class="year27-tag">' + esc(ya.ganzhi + '(' + ya.hanja + ') · ' + ya.zodiac + '의 해') + '</span></div>' +
+      '<div class="year27-samjae ' + (sj.isSamjae ? 'is-samjae' : 'is-ok') + '">' +
+      '<span class="y27-animal"><span aria-hidden="true">' + esc(sj.userEmoji) + '</span> ' + esc(sj.userAnimal) + '띠</span>' +
+      '<div class="y27-samjae-body"><p class="y27-verdict" id="y27Verdict">' + verdict + '</p>' + phases +
+      '<p class="y27-note">' + note + '</p></div></div>' +
+      '<div class="y27-months">' +
+      '<div class="y27-row good"><p class="y27-label">📈 가장 좋은 달 · 상승기</p><ul class="y27-list" id="y27Good">' + y27MonthList(ya.good) + '</ul></div>' +
+      '<div class="y27-row care"><p class="y27-label">📉 조심할 달 · 주의기</p><ul class="y27-list" id="y27Care">' + y27MonthList(ya.care) + '</ul></div>' +
+      '</div>' +
+      '<p class="y27-foot">' + esc(ya.ganzhi) + '년 월운은 입춘(2027.2.4)부터 다음 입춘 전까지입니다. ' + esc(ya.engine) + '에서 상위 3개·하위 3개 달을 골랐습니다.</p>' +
+      '</section>';
+  }
+
   function renderResult() {
     var host = $('resultRoot');
     if (!host || !state.reading) return;
@@ -2248,6 +2315,7 @@
       '<button type="button" class="bc-edit" id="editBirthBtn">정보 수정</button>' +
       '</div>' +
       receiptHtml +
+      kasiBadgeHtml(s) +
       '<section class="theme-result" data-theme-result="' + esc(t.id) + '">' +
       '<div class="result-head">' +
       '<picture><source type="image/webp" srcset="assets/webp/' + t.img + '.webp" />' +
@@ -2261,6 +2329,7 @@
       dayMasterLine(r) +
       thirtyCard(r) +
       balanceBlock(s) +
+      year2027Card(s) +
       '<div class="one-line">' + esc(r.summary.oneLine) + '</div>' +
       (kw ? '<div class="kw-row" style="margin:10px 0 4px;">' + kw + '</div>' : '') +
       partnerLine +
@@ -2904,14 +2973,14 @@
     if (citySel && M.countries) {
       // 나라 선택 — 기본값 대한민국. 나라마다 대표 경도로 진태양시를 보정한다.
       citySel.innerHTML = M.countries.map(function (c) {
-        var label = c.name + (c.rep ? ' (' + c.rep + (c.minutes === 0 ? '' : ' ' + (c.minutes > 0 ? '+' : '') + c.minutes + '분') + ')' : ' · 보정 안 함');
+        var label = c.name + (c.rep ? ' · ' + c.rep : ' · 보정 안 함');
         return '<option value="' + esc(c.key) + '"' + (c.key === 'kr' ? ' selected' : '') + '>' + esc(label) + '</option>';
       }).join('');
       citySel.value = 'kr';
     }
     var mbtiSel = $('myMbti');
     if (mbtiSel && C.mbtiTypes && !mbtiSel.options.length) {
-      mbtiSel.innerHTML = '<option value="">모름 · 사주로만 추정</option>' +
+      mbtiSel.innerHTML = '<option value="">모름 · 사주로 추정</option>' +
         C.mbtiTypes.map(function (t) {
           return '<option value="' + t + '">' + t + ' · ' + (C.mbtiName[t] || '') + '</option>';
         }).join('');
